@@ -17,3 +17,5 @@ jobs:
       - run: uv run --locked ruff check src tests
       - run: uv run --locked ruff format --check src tests
       - run: uv run --locked pytest -q
+      - run: uv run --locked dvc dag
+      - run: uv run --locked python -c "from dvc.config import Config; Config(validate=True)"
