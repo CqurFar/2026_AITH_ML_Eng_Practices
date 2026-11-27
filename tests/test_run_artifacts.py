@@ -21,7 +21,11 @@ def _stub_training(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     raw_dir = tmp_path / "raw"
     raw_dir.mkdir()
     (raw_dir / "train.csv").write_text("Image,Id\ntrain.png,whale_a\n", encoding="utf-8")
-    config = training_config(data_dir=raw_dir, artifacts_dir=tmp_path / "artifacts")
+    config = training_config(
+        data_dir=raw_dir,
+        processed_dir=tmp_path / "processed",
+        artifacts_dir=tmp_path / "artifacts",
+    )
     config.processed_dir.mkdir(parents=True, exist_ok=True)
     (config.processed_dir / "splits_manifest.json").write_text(
         json.dumps({"fingerprint": "stub-dataset"}), encoding="utf-8"
