@@ -5,7 +5,7 @@ from pathlib import Path
 
 import polars as pl
 
-from src.config import AuditConfig, PreprocessingConfig
+from src.config import AuditConfig, PreprocessingConfig, _reject_overlap
 from src.data import Split, audit_data, build_folds, load_records
 from src.data.metadata import near_duplicate_candidates
 from src.steps import step
@@ -25,6 +25,7 @@ def _persist_manifest(path: Path, manifest: dict[str, object]) -> None:
 def prepare(data_dir: Path, processed_dir: Path, seed: int, n_folds: int) -> list[Split]:
     if n_folds < 2:
         raise ValueError("n_folds must be at least 2")
+    _reject_overlap(data_dir, [processed_dir])
     report = audit_data(data_dir, processed_dir / "audit_report.json")
     records = load_records(data_dir, report)
     pl.DataFrame(report["metadata"]).write_parquet(processed_dir / "image_metadata.parquet")

@@ -57,6 +57,17 @@ def test_audit_config_rejects_processed_directory_inside_raw_data(tmp_path: Path
         AuditConfig(data_dir=raw, processed_dir=raw / "processed")
 
 
+def test_prepare_rejects_output_inside_raw_data_before_writing(tmp_path: Path) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=1, images_per_identity=1)
+    before = _snapshot(raw)
+
+    with pytest.raises(ValueError, match="overlap"):
+        prepare(raw, raw / "processed", seed=17, n_folds=2)
+
+    assert _snapshot(raw) == before
+    assert not (raw / "processed").exists()
+
+
 def test_prepare_cli_uses_path_overrides(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     raw = make_synthetic_dataset(tmp_path / "raw", n_identities=1, images_per_identity=1)
     processed = tmp_path / "isolated" / "processed"
