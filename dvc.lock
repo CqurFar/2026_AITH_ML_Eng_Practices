@@ -14,8 +14,8 @@ stages:
       size: 837
     - path: src
       hash: md5
-      md5: 86d57fb89236cdb89cf04c2c68009c5d.dir
-      size: 109915
+      md5: a3368529ec7094676e57712a3a65d28c.dir
+      size: 110032
       nfiles: 29
     - path: uv.lock
       hash: md5
@@ -47,8 +47,8 @@ stages:
       size: 837
     - path: src
       hash: md5
-      md5: 86d57fb89236cdb89cf04c2c68009c5d.dir
-      size: 109915
+      md5: a3368529ec7094676e57712a3a65d28c.dir
+      size: 110032
       nfiles: 29
     - path: uv.lock
       hash: md5
