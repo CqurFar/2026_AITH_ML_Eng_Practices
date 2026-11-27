@@ -1,0 +1,242 @@
+import csv
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+from PIL import Image
+from src.config import ROOT, AuditConfig
+from src.data.prepare_data import main, prepare
+
+from tests.helpers.synthetic_data import make_synthetic_dataset
+
+METADATA_OUTPUTS = (
+    "audit_report.json",
+    "image_metadata.parquet",
+    "duplicate_groups.json",
+    "class_to_index.json",
+    "splits_manifest.json",
+)
+
+
+def _read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _sha256_json(value: object) -> str:
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _snapshot(directory: Path) -> dict[str, bytes]:
+    return {
+        path.relative_to(directory).as_posix(): path.read_bytes()
+        for path in sorted(directory.rglob("*"))
+        if path.is_file()
+    }
+
+
+def test_audit_config_resolves_relative_path_overrides_from_repo_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    config = AuditConfig(data_dir=Path("custom/raw"), processed_dir=Path("custom/processed"))
+
+    assert config.data_dir == ROOT / "custom/raw"
+    assert config.processed_dir == ROOT / "custom/processed"
+
+
+def test_audit_config_rejects_processed_directory_inside_raw_data(tmp_path: Path) -> None:
+    raw = tmp_path / "raw"
+
+    with pytest.raises(ValueError, match="overlap"):
+        AuditConfig(data_dir=raw, processed_dir=raw / "processed")
+
+
+def test_prepare_cli_uses_path_overrides(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=1, images_per_identity=1)
+    processed = tmp_path / "isolated" / "processed"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["prepare", "--data-dir", str(raw), "--processed-dir", str(processed)],
+    )
+
+    main()
+
+    assert (processed / "audit_report.json").is_file()
+    assert (processed / "splits_manifest.json").is_file()
+
+
+def test_prepare_writes_all_metadata_outputs_and_parquet(tmp_path: Path) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=2, images_per_identity=2)
+    processed = tmp_path / "processed"
+
+    prepare(raw, processed, seed=17, n_folds=2)
+
+    assert all((processed / name).is_file() for name in METADATA_OUTPUTS)
+    metadata = pl.read_parquet(processed / "image_metadata.parquet")
+    assert metadata.columns == [
+        "key",
+        "split",
+        "image",
+        "width",
+        "height",
+        "mode",
+        "format",
+        "exif_orientation",
+        "pixel_sha256",
+        "dhash",
+        "dhash_flipped",
+    ]
+    assert metadata["key"].to_list() == [
+        "train/whale_0_0.png",
+        "train/whale_0_1.png",
+        "train/whale_1_0.png",
+        "train/whale_1_1.png",
+        "test/test_0.png",
+        "test/test_1.png",
+    ]
+
+
+def test_prepare_class_map_is_sorted_and_excludes_new_whale(tmp_path: Path) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=2, images_per_identity=1)
+    Image.new("RGB", (24, 16), (1, 2, 3)).save(raw / "train" / "unknown.png")
+    with (raw / "train.csv").open("a", encoding="utf-8", newline="") as file:
+        csv.writer(file).writerow(["unknown.png", "new_whale"])
+
+    prepare(raw, tmp_path / "processed", seed=17, n_folds=2)
+
+    class_map = _read_json(tmp_path / "processed" / "class_to_index.json")
+    assert class_map == {"whale_0": 0, "whale_1": 1}
+    assert list(class_map) == ["whale_0", "whale_1"]
+
+
+def test_prepare_records_exact_decoded_pixel_duplicate_groups(tmp_path: Path) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=1, images_per_identity=2)
+    first = raw / "train" / "whale_0_0.png"
+    second = raw / "train" / "whale_0_1.png"
+    second.write_bytes(first.read_bytes())
+    processed = tmp_path / "processed"
+
+    prepare(raw, processed, seed=17, n_folds=2)
+
+    duplicates = _read_json(processed / "duplicate_groups.json")
+    report = _read_json(processed / "audit_report.json")
+    assert duplicates["exact_groups"] == [
+        {
+            "pixel_sha256": report["pixel_sha256"]["train/whale_0_0.png"],
+            "images": ["train/whale_0_0.png", "train/whale_0_1.png"],
+        }
+    ]
+
+
+def test_prepare_records_near_duplicate_candidates_without_modifying_raw_data(
+    tmp_path: Path,
+) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=1, images_per_identity=2)
+    before = _snapshot(raw)
+    processed = tmp_path / "processed"
+
+    prepare(raw, processed, seed=17, n_folds=2)
+
+    duplicates = _read_json(processed / "duplicate_groups.json")
+    assert duplicates["exact_groups"] == []
+    assert len(duplicates["near_duplicate_candidates"]) == 6
+    assert {
+        "left": "train/whale_0_0.png",
+        "right": "train/whale_0_1.png",
+        "distance": 0,
+    } in duplicates["near_duplicate_candidates"]
+    assert _snapshot(raw) == before
+
+
+def test_prepare_manifest_adds_content_class_and_duplicate_provenance(tmp_path: Path) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=1, images_per_identity=2)
+    processed = tmp_path / "processed"
+
+    prepare(raw, processed, seed=17, n_folds=2)
+
+    manifest = _read_json(processed / "splits_manifest.json")
+    report = _read_json(processed / "audit_report.json")
+    class_map = _read_json(processed / "class_to_index.json")
+    duplicates = _read_json(processed / "duplicate_groups.json")
+    with (raw / "train.csv").open(encoding="utf-8", newline="") as file:
+        labels = sorted((row["Image"], row["Id"]) for row in csv.DictReader(file))
+
+    assert manifest["version"] == 2
+    assert manifest["fingerprint"] == _sha256_json({"labels": labels, "sha256": report["sha256"]})
+    assert manifest["content_fingerprint"] == _sha256_json(
+        {"labels": labels, "pixel_sha256": report["pixel_sha256"]}
+    )
+    assert manifest["class_map_hash"] == _sha256_json(class_map)
+    assert manifest["duplicate_summary"] == {
+        "exact_groups": len(duplicates["exact_groups"]),
+        "near_duplicate_pairs": len(duplicates["near_duplicate_candidates"]),
+    }
+
+
+def test_prepare_bake_creates_hwc_uint8_tensors_and_preprocessing_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=1, images_per_identity=2)
+    processed = tmp_path / "processed"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "prepare",
+            "--data-dir",
+            str(raw),
+            "--processed-dir",
+            str(processed),
+            "--bake",
+        ],
+    )
+
+    main()
+
+    assert all((processed / name).is_file() for name in METADATA_OUTPUTS)
+    tensors = sorted((processed / "train").glob("*.npy"))
+    assert [path.name for path in tensors] == ["whale_0_0.npy", "whale_0_1.npy"]
+    for path in tensors:
+        tensor = np.load(path, allow_pickle=False)
+        assert tensor.shape == (256, 512, 3)
+        assert tensor.dtype == np.uint8
+    assert _read_json(processed / "train" / "preprocessing.json") == {
+        "target_height": 256,
+        "target_width": 512,
+        "interpolation": "bilinear",
+        "mean": [0.485, 0.456, 0.406],
+        "std": [0.229, 0.224, 0.225],
+    }
+
+
+def test_prepare_bake_rerun_is_byte_deterministic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=1, images_per_identity=2)
+    processed = tmp_path / "processed"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "prepare",
+            "--data-dir",
+            str(raw),
+            "--processed-dir",
+            str(processed),
+            "--bake",
+        ],
+    )
+
+    main()
+    first = _snapshot(processed)
+    main()
+    second = _snapshot(processed)
+
+    assert second == first

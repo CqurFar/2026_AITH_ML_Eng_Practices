@@ -92,10 +92,18 @@ class CUDAConfig:
 
 
 class AuditConfig:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        data_dir: Path | None = None,
+        processed_dir: Path | None = None,
+    ) -> None:
         section = _section("audit")
-        self.data_dir = _p(section, "data_dir")
-        self.processed_dir = _p(section, "processed_dir")
+        self.data_dir = _resolve(data_dir) if data_dir is not None else _p(section, "data_dir")
+        self.processed_dir = (
+            _resolve(processed_dir) if processed_dir is not None else _p(section, "processed_dir")
+        )
+        _reject_overlap(self.data_dir, [self.processed_dir])
         self.seed = int(section["seed"])
         self.n_folds = int(section["n_folds"])
 
