@@ -1,5 +1,6 @@
 import csv
 import hashlib
+import struct
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,12 @@ from src.data.metadata import (
     inspect_image,
     near_duplicate_candidates,
 )
+
+
+def _pixel_digest(image: Image.Image) -> str:
+    return hashlib.sha256(
+        struct.pack(">II", image.width, image.height) + image.tobytes()
+    ).hexdigest()
 
 
 def _write_dataset(
@@ -39,7 +46,7 @@ def test_inspect_image_applies_exif_transpose_and_hashes_canonical_rgb(tmp_path:
     path = tmp_path / "oriented.png"
     source.save(path, format="PNG", exif=exif)
     with Image.open(path) as opened:
-        canonical_pixels = ImageOps.exif_transpose(opened).convert("RGB").tobytes()
+        canonical = ImageOps.exif_transpose(opened).convert("RGB")
 
     metadata = inspect_image(path, "train")
 
@@ -51,7 +58,7 @@ def test_inspect_image_applies_exif_transpose_and_hashes_canonical_rgb(tmp_path:
     assert metadata["mode"] == "L"
     assert metadata["format"] == "PNG"
     assert metadata["exif_orientation"] == 6
-    assert metadata["pixel_sha256"] == hashlib.sha256(canonical_pixels).hexdigest()
+    assert metadata["pixel_sha256"] == _pixel_digest(canonical)
     assert metadata["dhash"] == "0000000000000000"
     assert metadata["dhash_flipped"] == "0000000000000000"
 
@@ -76,11 +83,38 @@ def test_same_pixels_in_different_encodings_have_the_same_pixel_hash(tmp_path: P
     png = inspect_image(png_path, "train")
     bmp = inspect_image(bmp_path, "train")
 
-    expected = hashlib.sha256(pixels.tobytes()).hexdigest()
+    expected = _pixel_digest(pixels)
     assert png["pixel_sha256"] == expected
     assert bmp["pixel_sha256"] == expected
     assert png["dhash"] == bmp["dhash"]
     assert png["dhash_flipped"] == bmp["dhash_flipped"]
+
+
+def test_pixel_digest_includes_canonical_dimensions(tmp_path: Path) -> None:
+    values = [
+        (255, 0, 0),
+        (0, 255, 0),
+        (0, 0, 255),
+        (255, 255, 255),
+        (0, 0, 0),
+        (20, 40, 60),
+    ]
+    row = Image.new("RGB", (1, 6))
+    row.putdata(values)
+    grid = Image.new("RGB", (2, 3))
+    grid.putdata(values)
+    row_path = tmp_path / "row.png"
+    grid_path = tmp_path / "grid.png"
+    row.save(row_path)
+    grid.save(grid_path)
+
+    row_metadata = inspect_image(row_path, "train")
+    grid_metadata = inspect_image(grid_path, "train")
+
+    assert row.tobytes() == grid.tobytes()
+    assert row_metadata["pixel_sha256"] == _pixel_digest(row)
+    assert grid_metadata["pixel_sha256"] == _pixel_digest(grid)
+    assert row_metadata["pixel_sha256"] != grid_metadata["pixel_sha256"]
 
 
 def test_reencoded_exact_duplicates_share_digest_and_fold_cohort(tmp_path: Path) -> None:

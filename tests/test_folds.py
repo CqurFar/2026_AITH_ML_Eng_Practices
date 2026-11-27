@@ -3,7 +3,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from src.data import Record, audit_data, build_folds, prepare
+from PIL import Image
+from src.data import Record, audit_data, build_folds, load_records, prepare
 
 from tests.helpers.synthetic_data import make_synthetic_dataset
 
@@ -144,3 +145,34 @@ def test_prepare_manifest_fingerprint_covers_exact_csv_labels_and_image_digests(
     assert manifest["seed"] == 17
     assert manifest["n_folds"] == 2
     assert len(manifest["folds"]) == 2
+
+
+def test_same_channel_values_with_different_shapes_do_not_form_duplicate_groups(
+    tmp_path: Path,
+) -> None:
+    root = make_synthetic_dataset(tmp_path / "raw", n_identities=2, images_per_identity=2)
+    values = [
+        (255, 0, 0),
+        (0, 255, 0),
+        (0, 0, 255),
+        (255, 255, 255),
+        (0, 0, 0),
+        (20, 40, 60),
+    ]
+    row = Image.new("RGB", (1, 6))
+    row.putdata(values)
+    grid = Image.new("RGB", (2, 3))
+    grid.putdata(values)
+    row.save(root / "train" / "whale_0_0.png")
+    grid.save(root / "train" / "whale_1_0.png")
+
+    report = audit_data(root)
+    records = load_records(root, report)
+    _, conflicts, _ = build_folds(records, seed=42, n_folds=2)
+
+    assert row.tobytes() == grid.tobytes()
+    assert (
+        report["pixel_sha256"]["train/whale_0_0.png"]
+        != report["pixel_sha256"]["train/whale_1_0.png"]
+    )
+    assert conflicts == {}

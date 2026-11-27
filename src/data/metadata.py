@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import struct
 from itertools import combinations
 from pathlib import Path
 
@@ -22,7 +23,9 @@ def inspect_image(path: Path, split: str) -> dict[str, object]:
             "mode": mode,
             "format": image_format,
             "exif_orientation": orientation,
-            "pixel_sha256": hashlib.sha256(image.tobytes()).hexdigest(),
+            "pixel_sha256": hashlib.sha256(
+                struct.pack(">II", image.width, image.height) + image.tobytes()
+            ).hexdigest(),
             "dhash": difference_hash(image),
             "dhash_flipped": difference_hash(image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)),
         }
