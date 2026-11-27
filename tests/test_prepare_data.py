@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 import pytest
-from PIL import Image
+from PIL import Image, ImageOps
 from src.config import ROOT, AuditConfig
 from src.data.prepare_data import main, prepare
 
@@ -191,7 +191,7 @@ def test_prepare_manifest_adds_content_class_and_duplicate_provenance(tmp_path: 
     }
 
 
-def test_prepare_bake_creates_hwc_uint8_tensors_and_preprocessing_manifest(
+def test_prepare_bake_creates_hwc_uint8_tensors_and_crlf_preprocessing_manifest(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     raw = make_synthetic_dataset(tmp_path / "raw", n_identities=1, images_per_identity=2)
@@ -218,13 +218,69 @@ def test_prepare_bake_creates_hwc_uint8_tensors_and_preprocessing_manifest(
         tensor = np.load(path, allow_pickle=False)
         assert tensor.shape == (256, 512, 3)
         assert tensor.dtype == np.uint8
-    assert _read_json(processed / "train" / "preprocessing.json") == {
-        "target_height": 256,
-        "target_width": 512,
-        "interpolation": "bilinear",
-        "mean": [0.485, 0.456, 0.406],
-        "std": [0.229, 0.224, 0.225],
-    }
+    manifest = (processed / "train" / "preprocessing.json").read_bytes()
+    assert manifest == (
+        b"{\r\n"
+        b'  "target_height": 256,\r\n'
+        b'  "target_width": 512,\r\n'
+        b'  "interpolation": "bilinear",\r\n'
+        b'  "mean": [\r\n'
+        b"    0.485,\r\n"
+        b"    0.456,\r\n"
+        b"    0.406\r\n"
+        b"  ],\r\n"
+        b'  "std": [\r\n'
+        b"    0.229,\r\n"
+        b"    0.224,\r\n"
+        b"    0.225\r\n"
+        b"  ]\r\n"
+        b"}\r\n"
+    )
+    assert b"\n" not in manifest.replace(b"\r\n", b"")
+
+
+def test_prepare_bake_applies_exif_orientation_rgb_and_letterboxing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=1, images_per_identity=1)
+    source = Image.new("RGB", (4, 2))
+    source.putdata(
+        [
+            (255, 0, 0),
+            (0, 255, 0),
+            (0, 0, 255),
+            (255, 255, 0),
+            (255, 0, 255),
+            (0, 255, 255),
+            (255, 255, 255),
+            (0, 0, 0),
+        ]
+    )
+    exif = Image.Exif()
+    exif[274] = 6
+    source.save(raw / "train" / "whale_0_0.png", exif=exif)
+    processed = tmp_path / "processed"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "prepare",
+            "--data-dir",
+            str(raw),
+            "--processed-dir",
+            str(processed),
+            "--bake",
+        ],
+    )
+
+    main()
+
+    with Image.open(raw / "train" / "whale_0_0.png") as opened:
+        oriented = ImageOps.exif_transpose(opened).convert("RGB")
+    expected = Image.new("RGB", (512, 256))
+    expected.paste(oriented.resize((128, 256), Image.Resampling.BILINEAR), (192, 0))
+    stored = np.load(processed / "train" / "whale_0_0.npy", allow_pickle=False)
+    np.testing.assert_array_equal(stored, np.asarray(expected))
 
 
 def test_prepare_bake_rerun_is_byte_deterministic(

@@ -97,8 +97,9 @@ def load_prepared(path: Path) -> torch.Tensor:
 
 def save_preprocessing_manifest(directory: Path, config: PreprocessingConfig) -> None:
     directory.mkdir(parents=True, exist_ok=True)
+    # CRLF preserves the frozen prepared-data hash across platforms.
     (directory / PREPROCESSING_MANIFEST).write_text(
-        json.dumps(config.to_dict(), indent=2) + "\n", encoding="utf-8"
+        json.dumps(config.to_dict(), indent=2) + "\n", encoding="utf-8", newline="\r\n"
     )
 
 

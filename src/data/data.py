@@ -142,7 +142,7 @@ def audit_data(data_dir: str | Path, report_path: str | Path | None = None) -> d
 
 def load_records(data_dir: str | Path, report: dict | None = None) -> list[Record]:
     root = Path(data_dir)
-    report = audit_data(root) if report is None else report
+    report = audit_data(root) if report is None or "pixel_sha256" not in report else report
     if report["issues"]:
         raise ValueError(f"Data audit found {len(report['issues'])} issues; inspect audit report")
     records = []
