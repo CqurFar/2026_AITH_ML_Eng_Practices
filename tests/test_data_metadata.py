@@ -1,6 +1,9 @@
 import csv
 import hashlib
+import random
 import struct
+import time
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -156,6 +159,20 @@ def test_reencoded_exact_duplicates_share_digest_and_fold_cohort(tmp_path: Path)
         }
 
 
+def _brute_force_near_duplicate_candidates(
+    rows: list[dict[str, object]], threshold: int
+) -> list[dict[str, object]]:
+    ordered = sorted(rows, key=lambda row: str(row["key"]))
+    candidates = []
+    for left, right in combinations(ordered, 2):
+        left_hashes = (int(str(left["dhash"]), 16), int(str(left["dhash_flipped"]), 16))
+        right_hashes = (int(str(right["dhash"]), 16), int(str(right["dhash_flipped"]), 16))
+        distance = min((a ^ b).bit_count() for a in left_hashes for b in right_hashes)
+        if distance <= threshold:
+            candidates.append({"left": left["key"], "right": right["key"], "distance": distance})
+    return candidates
+
+
 def test_near_duplicate_candidates_are_thresholded_and_deterministic() -> None:
     rows = [
         {
@@ -197,6 +214,90 @@ def test_near_duplicate_candidates_compare_flipped_hashes() -> None:
     assert near_duplicate_candidates(rows) == [
         {"left": "train/left.png", "right": "train/mirror.png", "distance": 0},
     ]
+
+
+def test_indexed_near_duplicate_candidates_match_brute_force() -> None:
+    rng = random.Random(41)
+    rows = [
+        {
+            "key": f"train/image_{index:02d}.png",
+            "dhash": f"{rng.getrandbits(64):016x}",
+            "dhash_flipped": f"{rng.getrandbits(64):016x}",
+        }
+        for index in range(32)
+    ]
+    rows.extend(
+        {
+            "key": f"train/shared_band_{index:03d}.png",
+            "dhash": f"{rng.getrandbits(54) << 10:016x}",
+            "dhash_flipped": f"{rng.getrandbits(64):016x}",
+        }
+        for index in range(260)
+    )
+    base = 0x0123456789ABCDEF
+    near = base
+    for bit in (0, 9, 19, 29, 39, 49):
+        near ^= 1 << bit
+    rows.extend(
+        [
+            {
+                "key": "train/base.png",
+                "dhash": f"{base:016x}",
+                "dhash_flipped": f"{base:016x}",
+            },
+            {
+                "key": "train/near.png",
+                "dhash": f"{near:016x}",
+                "dhash_flipped": f"{near:016x}",
+            },
+            {
+                "key": "train/exact.png",
+                "dhash": f"{base:016x}",
+                "dhash_flipped": f"{base:016x}",
+            },
+        ]
+    )
+
+    for threshold in (0, 1, 3, 6, 10):
+        assert near_duplicate_candidates(rows, threshold) == _brute_force_near_duplicate_candidates(
+            rows, threshold
+        )
+
+
+def test_near_duplicate_candidates_preserve_extreme_threshold_behavior() -> None:
+    rows = [
+        {"key": "train/a.png", "dhash": "0000000000000000", "dhash_flipped": "0000000000000000"},
+        {
+            "key": "train/b.png",
+            "dhash": "ffffffffffffffff",
+            "dhash_flipped": "0000000000000001",
+        },
+    ]
+
+    assert near_duplicate_candidates(rows, threshold=-1) == []
+    for threshold in (63, 64):
+        assert near_duplicate_candidates(rows, threshold) == _brute_force_near_duplicate_candidates(
+            rows, threshold
+        )
+
+
+def test_near_duplicate_candidates_handle_a_moderate_dataset_without_quadratic_scan() -> None:
+    rng = random.Random(99)
+    rows = [
+        {
+            "key": f"train/image_{index:04d}.png",
+            "dhash": f"{rng.getrandbits(64):016x}",
+            "dhash_flipped": f"{rng.getrandbits(64):016x}",
+        }
+        for index in range(10000)
+    ]
+
+    started = time.perf_counter()
+    candidates = near_duplicate_candidates(rows)
+    elapsed = time.perf_counter() - started
+
+    assert elapsed < 2.0, f"near-duplicate scan took {elapsed:.3f}s for {len(rows)} rows"
+    assert all(candidate["distance"] <= 6 for candidate in candidates)
 
 
 @pytest.mark.parametrize("suffix", ["png", "bmp"])
