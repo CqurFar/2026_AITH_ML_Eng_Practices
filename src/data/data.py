@@ -10,6 +10,7 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
+from src.data.metadata import inspect_image
 from src.utils import write_json_atomic
 
 
@@ -63,6 +64,8 @@ def audit_data(data_dir: str | Path, report_path: str | Path | None = None) -> d
     test_rows = _rows(root / "sample_submission.csv")
     issues = []
     hashes = {}
+    pixel_hashes = {}
+    metadata = []
     formats = {
         ".jpg": "JPEG",
         ".jpeg": "JPEG",
@@ -84,24 +87,31 @@ def audit_data(data_dir: str | Path, report_path: str | Path | None = None) -> d
             issues.append(f"extra: {folder}/{name}")
         for name in sorted(expected & actual):
             path = directory / name
+            key = f"{folder}/{name}"
             try:
                 digest = hashlib.sha256()
                 with path.open("rb") as file:
                     for chunk in iter(lambda: file.read(1024 * 1024), b""):
                         digest.update(chunk)
-                hashes[f"{folder}/{name}"] = digest.hexdigest()
-                with Image.open(path) as image:
-                    actual_format = image.format
-                    image.load()
-                if formats.get(path.suffix.lower()) != actual_format:
-                    issues.append(f"format mismatch: {folder}/{name} ({actual_format})")
-            except (OSError, ValueError, UnidentifiedImageError) as exc:
-                issues.append(f"unreadable: {folder}/{name} ({type(exc).__name__})")
+                hashes[key] = digest.hexdigest()
+                row = inspect_image(path, folder)
+                pixel_hashes[key] = row["pixel_sha256"]
+                metadata.append(row)
+                if formats.get(path.suffix.lower()) != row["format"]:
+                    issues.append(f"format mismatch: {key} ({row['format']})")
+            except (
+                OSError,
+                ValueError,
+                Image.DecompressionBombError,
+                UnidentifiedImageError,
+            ) as exc:
+                issues.append(f"unreadable: {key} ({type(exc).__name__})")
     train_digests = {digest for name, digest in hashes.items() if name.startswith("train/")}
+    train_pixels = {digest for name, digest in pixel_hashes.items() if name.startswith("train/")}
     for row in test_rows:
-        name = row["Image"]
-        if hashes.get(f"test/{name}") in train_digests:
-            issues.append(f"train/test duplicate: test/{name}")
+        key = f"test/{row['Image']}"
+        if hashes.get(key) in train_digests or pixel_hashes.get(key) in train_pixels:
+            issues.append(f"train/test duplicate: {key}")
     counts = Counter(row["Id"] for row in train_rows)
     known_counts = [count for identity, count in counts.items() if identity != "new_whale"]
     report = {
@@ -121,6 +131,8 @@ def audit_data(data_dir: str | Path, report_path: str | Path | None = None) -> d
         "known_count_mean": statistics.mean(known_counts) if known_counts else 0,
         "known_count_max": max(known_counts, default=0),
         "sha256": hashes,
+        "pixel_sha256": pixel_hashes,
+        "metadata": metadata,
         "issues": issues,
     }
     if report_path is not None:
@@ -137,7 +149,12 @@ def load_records(data_dir: str | Path, report: dict | None = None) -> list[Recor
     for row in _rows(root / "train.csv"):
         name = row["Image"]
         records.append(
-            Record(name, row["Id"], root / "train" / name, report["sha256"][f"train/{name}"])
+            Record(
+                name,
+                row["Id"],
+                root / "train" / name,
+                report["pixel_sha256"][f"train/{name}"],
+            )
         )
     return records
 
