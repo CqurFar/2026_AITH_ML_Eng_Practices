@@ -1,0 +1,10 @@
+stages:
+  get_data:
+    cmd: uv run --locked python -m src.data.get_data --destination data/raw/humpback-whale-identification
+    deps:
+    - src
+    - config.yaml
+    - pyproject.toml
+    - uv.lock
+    outs:
+    - data/raw/humpback-whale-identification

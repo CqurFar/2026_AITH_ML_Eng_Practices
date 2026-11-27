@@ -1,0 +1,29 @@
+schema: '2.0'
+stages:
+  get_data:
+    cmd: uv run --locked python -m src.data.get_data --destination
+      data/raw/humpback-whale-identification
+    deps:
+    - path: config.yaml
+      hash: md5
+      md5: e8c3b4f51993c96aef4cf307f0e1ef25
+      size: 1098
+    - path: pyproject.toml
+      hash: md5
+      md5: fe7b52067aa9d74633f341d11e82a015
+      size: 873
+    - path: src
+      hash: md5
+      md5: b2b26f5961f39961f82331f9f96f22ce.dir
+      size: 112492
+      nfiles: 29
+    - path: uv.lock
+      hash: md5
+      md5: fb2c529f6838a2de4bcaeaad5c1e9f89
+      size: 864695
+    outs:
+    - path: data/raw/humpback-whale-identification
+      hash: md5
+      md5: cbd4b783db6ceab06b66d1a5b334e085.dir
+      size: 5954751123
+      nfiles: 33323
