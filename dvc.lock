@@ -6,16 +6,16 @@ stages:
     deps:
     - path: config.yaml
       hash: md5
-      md5: e8c3b4f51993c96aef4cf307f0e1ef25
-      size: 1098
+      md5: ea172dd618b02cbda496f09771cdd1d0
+      size: 1054
     - path: pyproject.toml
       hash: md5
-      md5: fe7b52067aa9d74633f341d11e82a015
-      size: 873
+      md5: 5b47485e202024c5f889fefb71a8b72d
+      size: 837
     - path: src
       hash: md5
-      md5: b2b26f5961f39961f82331f9f96f22ce.dir
-      size: 112492
+      md5: 86d57fb89236cdb89cf04c2c68009c5d.dir
+      size: 109915
       nfiles: 29
     - path: uv.lock
       hash: md5
@@ -34,8 +34,8 @@ stages:
     deps:
     - path: config.yaml
       hash: md5
-      md5: e8c3b4f51993c96aef4cf307f0e1ef25
-      size: 1098
+      md5: ea172dd618b02cbda496f09771cdd1d0
+      size: 1054
     - path: data/raw/humpback-whale-identification
       hash: md5
       md5: cbd4b783db6ceab06b66d1a5b334e085.dir
@@ -43,12 +43,12 @@ stages:
       nfiles: 33323
     - path: pyproject.toml
       hash: md5
-      md5: fe7b52067aa9d74633f341d11e82a015
-      size: 873
+      md5: 5b47485e202024c5f889fefb71a8b72d
+      size: 837
     - path: src
       hash: md5
-      md5: b2b26f5961f39961f82331f9f96f22ce.dir
-      size: 112492
+      md5: 86d57fb89236cdb89cf04c2c68009c5d.dir
+      size: 109915
       nfiles: 29
     - path: uv.lock
       hash: md5
