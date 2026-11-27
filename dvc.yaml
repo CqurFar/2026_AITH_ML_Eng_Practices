@@ -8,3 +8,17 @@ stages:
     - uv.lock
     outs:
     - data/raw/humpback-whale-identification
+  prepare:
+    cmd: uv run --locked python -m src.data.prepare_data --data-dir data/raw/humpback-whale-identification --processed-dir data/processed/humpback-whale-identification --bake
+    deps:
+    - data/raw/humpback-whale-identification
+    - src
+    - config.yaml
+    - pyproject.toml
+    - uv.lock
+    params:
+    - config.yaml:
+      - audit
+      - preprocessing
+    outs:
+    - data/processed/humpback-whale-identification

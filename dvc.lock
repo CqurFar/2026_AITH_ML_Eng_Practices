@@ -27,3 +27,58 @@ stages:
       md5: cbd4b783db6ceab06b66d1a5b334e085.dir
       size: 5954751123
       nfiles: 33323
+  prepare:
+    cmd: uv run --locked python -m src.data.prepare_data --data-dir
+      data/raw/humpback-whale-identification --processed-dir
+      data/processed/humpback-whale-identification --bake
+    deps:
+    - path: config.yaml
+      hash: md5
+      md5: e8c3b4f51993c96aef4cf307f0e1ef25
+      size: 1098
+    - path: data/raw/humpback-whale-identification
+      hash: md5
+      md5: cbd4b783db6ceab06b66d1a5b334e085.dir
+      size: 5954751123
+      nfiles: 33323
+    - path: pyproject.toml
+      hash: md5
+      md5: fe7b52067aa9d74633f341d11e82a015
+      size: 873
+    - path: src
+      hash: md5
+      md5: b2b26f5961f39961f82331f9f96f22ce.dir
+      size: 112492
+      nfiles: 29
+    - path: uv.lock
+      hash: md5
+      md5: fb2c529f6838a2de4bcaeaad5c1e9f89
+      size: 864695
+    params:
+      config.yaml:
+        audit:
+          data_dir: data/raw/humpback-whale-identification
+          processed_dir: data/processed/humpback-whale-identification
+          seed: 42
+          n_folds: 3
+        preprocessing:
+          data_dir: data/raw/humpback-whale-identification
+          train_dir: data/processed/humpback-whale-identification/train
+          target_height: 256
+          target_width: 512
+          interpolation: bilinear
+          mean:
+          - 0.485
+          - 0.456
+          - 0.406
+          std:
+          - 0.229
+          - 0.224
+          - 0.225
+          seed: 42
+    outs:
+    - path: data/processed/humpback-whale-identification
+      hash: md5
+      md5: 0b5208d911f0eb0d4873a9f03e465ff7.dir
+      size: 9999657503
+      nfiles: 25367
