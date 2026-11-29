@@ -42,34 +42,33 @@
 
 ## Установка и запуск
 
-Требуется Python 3.11+.
-
 ```bash
-git clone https://github.com/CqurFar/2026_AITH_ML_Eng_Practices.git # клонирование репозитория
-cd 2026_AITH_ML_Eng_Practices                                       # переход в репозиторий
+git clone https://github.com/CqurFar/2026_AITH_ML_Eng_Practices.git    # клонирование
+cd 2026_AITH_ML_Eng_Practices                                          # каталог проекта
 
-uv sync --locked                                                    # зависимости
-uv run --locked pre-commit run --all-files                          # проверка кода
+uv sync --locked                                                       # зависимости
+uv run --locked pre-commit run --all-files                             # проверка кода
 
-uv run --locked kaggle auth login                                   # авторизация на Kaggle
-uv run --locked python -m src.main --help                           # список стадий
-uv run --locked python -m src.main download                         # загрузка датасета
-uv run --locked python -m src.main prepare                          # проверка данных
-uv run --locked python -m src.main eda                              # EDA и визуализация
-uv run --locked python -m src.main bake                             # предобработка и сохранение тензоров
-uv run --locked python -m src.main train                            # обучение
-uv run --locked python -m src.main evaluate                         # оценка
-uv run --locked python -m src.main predict                          # предсказания
-uv run --locked python -m src.main run-all                          # весь пайплайн
+uv run --locked kaggle auth login                                      # авторизация на Kaggle
+uv run --locked python -m src.main download                            # загрузка датасета
+uv run --locked python -m src.main prepare                             # проверка данных
+uv run --locked python -m src.main eda                                 # EDA и визуализация
+uv run --locked python -m src.main bake                                # предобработка и сохранение в тензоры
+uv run --locked python -m src.main train                               # обучение
+uv run --locked python -m src.main evaluate                            # оценка
+uv run --locked python -m src.main predict                             # предсказания
+
+uv run --locked python -m src.main --help                              # справка
+uv run --locked python -m src.main run-all                             # весь пайплайн
 ```
 
 ## DVC
 
 ```bash
-uv run --locked dvc remote modify --local storage url "$HOME/.dvc/remotes/humpback-whale" # путь к DVC remote
-uv run --locked dvc pull -r storage                                                       # восстановление данных
-uv run --locked dvc repro                                                                 # пересборка данных
-uv run --locked dvc push -r storage                                                       # загрузка данных в remote
+uv run --locked dvc remote modify --local storage url "$HOME/.dvc/remotes/humpback-whale"    # путь к DVC remote
+uv run --locked dvc pull -r storage                                                          # восстановление
+uv run --locked dvc repro                                                                    # пересборка
+uv run --locked dvc push -r storage                                                          # загрузка в remote
 ```
 
 ## Шимы (если важно, чтобы команды были как в ТЗ)
