@@ -47,13 +47,13 @@ flowchart LR
 
 ```bash
 uv run --locked dvc remote modify --local storage url "$HOME/.dvc/remotes/humpback-whale" # путь к DVC remote
-uv run --locked dvc remote list # проверка remote
+uv run --locked dvc remote list                                                           # проверка remote
 ```
 
 ## Status
 
 ```bash
-uv run --locked dvc status # состояние pipeline
+uv run --locked dvc status                    # состояние pipeline
 uv run --locked dvc status --cloud -r storage # синхронизация с remote
 ```
 
@@ -69,22 +69,22 @@ Cache and remote 'storage' are in sync.
 Используйте отдельные клоны.
 
 ```bash
-git clone --branch data-v1 <repo> hw2-v1 # клон версии с исходными данными
-cd hw2-v1 # переход в клон data-v1
-uv sync --locked # зависимости
+git clone --branch data-v1 <repo> hw2-v1                                                  # клон версии с исходными данными
+cd hw2-v1                                                                                 # переход в клон data-v1
+uv sync --locked                                                                          # зависимости
 uv run --locked dvc remote modify --local storage url "$HOME/.dvc/remotes/humpback-whale" # путь к DVC remote
-uv run --locked dvc pull -r storage # восстановление исходных данных
-find data/raw/humpback-whale-identification -type f | wc -l # количество исходных файлов
-test ! -d data/processed/humpback-whale-identification # подготовленных данных нет
+uv run --locked dvc pull -r storage                                                       # восстановление исходных данных
+find data/raw/humpback-whale-identification -type f | wc -l                               # количество исходных файлов
+test ! -d data/processed/humpback-whale-identification                                    # подготовленных данных нет
 
-cd .. # возврат в родительский каталог
-git clone --branch data-v2 <repo> hw2-v2 # клон версии с исходными и подготовленными данными
-cd hw2-v2 # переход в клон data-v2
-uv sync --locked # зависимости
+cd ..                                                                                     # возврат в родительский каталог
+git clone --branch data-v2 <repo> hw2-v2                                                  # клон версии с исходными и подготовленными данными
+cd hw2-v2                                                                                 # переход в клон data-v2
+uv sync --locked                                                                          # зависимости
 uv run --locked dvc remote modify --local storage url "$HOME/.dvc/remotes/humpback-whale" # путь к DVC remote
-uv run --locked dvc pull -r storage # восстановление всех данных
-find data/raw/humpback-whale-identification -type f | wc -l # количество исходных файлов
-find data/processed/humpback-whale-identification -type f | wc -l # количество подготовленных файлов
+uv run --locked dvc pull -r storage                                                       # восстановление всех данных
+find data/raw/humpback-whale-identification -type f | wc -l                               # количество исходных файлов
+find data/processed/humpback-whale-identification -type f | wc -l                         # количество подготовленных файлов
 ```
 
 | Тег | Исходные | Подготовленные |
@@ -105,18 +105,18 @@ data-v2 подготовленные: 0b5208d911f0eb0d4873a9f03e465ff7.dir
 В новом клоне нет каталогов `data/raw/humpback-whale-identification` и `data/processed/humpback-whale-identification`.
 
 ```bash
-git clone <repo> hw2-rebuild # чистый клон
-cd hw2-rebuild # переход в чистый клон
-uv sync --locked # зависимости
+git clone <repo> hw2-rebuild                                                              # чистый клон
+cd hw2-rebuild                                                                            # переход в чистый клон
+uv sync --locked                                                                          # зависимости
 uv run --locked dvc remote modify --local storage url "$HOME/.dvc/remotes/humpback-whale" # путь к DVC remote
-uv run --locked kaggle auth login # авторизация на Kaggle
-test ! -d data/raw/humpback-whale-identification # исходных данных нет
-test ! -d data/processed/humpback-whale-identification # подготовленных данных нет
-uv run --locked dvc repro --force --no-run-cache # сборка без кэша запусков
-uv run --locked dvc status # проверка результата
-uv run --locked dvc push -r storage # загрузка результата в remote
-find data/raw/humpback-whale-identification -type f | wc -l # количество исходных файлов
-find data/processed/humpback-whale-identification -type f | wc -l # количество подготовленных файлов
+uv run --locked kaggle auth login                                                         # авторизация на Kaggle
+test ! -d data/raw/humpback-whale-identification                                          # исходных данных нет
+test ! -d data/processed/humpback-whale-identification                                    # подготовленных данных нет
+uv run --locked dvc repro --force --no-run-cache                                          # сборка без кэша запусков
+uv run --locked dvc status                                                                # проверка результата
+uv run --locked dvc push -r storage                                                       # загрузка результата в remote
+find data/raw/humpback-whale-identification -type f | wc -l                               # количество исходных файлов
+find data/processed/humpback-whale-identification -type f | wc -l                         # количество подготовленных файлов
 ```
 
 Ожидаемый результат:
@@ -132,9 +132,9 @@ MD5 подготовленных: 0b5208d911f0eb0d4873a9f03e465ff7.dir
 
 ```bash
 git log --oneline --reverse -- dvc.yaml dvc.lock # история DVC-метаданных
-git show data-v1:dvc.lock # lock-файл версии с исходными данными
-git show data-v2:dvc.lock # lock-файл версии с исходными и подготовленными данными
-uv run --locked dvc status # текущее состояние
+git show data-v1:dvc.lock                        # lock-файл версии с исходными данными
+git show data-v2:dvc.lock                        # lock-файл версии с исходными и подготовленными данными
+uv run --locked dvc status                       # текущее состояние
 ```
 
 Изменения исходных и подготовленных данных фиксируются в `dvc.lock`, а Git tags связывают их с конкретными коммитами.

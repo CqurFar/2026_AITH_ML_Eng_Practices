@@ -37,10 +37,10 @@ data/processed/humpback-whale-identification/
 ## Команды
 
 ```bash
-uv sync --locked # зависимости
+uv sync --locked                                                                          # зависимости
 uv run --locked dvc remote modify --local storage url "$HOME/.dvc/remotes/humpback-whale" # путь к DVC remote
-uv run --locked dvc repro # создание исходных и подготовленных данных
-uv run --locked dvc push -r storage # загрузка данных в remote
-uv run --locked dvc pull -r storage # восстановление данных из remote
-uv run --locked dvc status # проверка состояния
+uv run --locked dvc repro                                                                 # создание исходных и подготовленных данных
+uv run --locked dvc push -r storage                                                       # загрузка данных в remote
+uv run --locked dvc pull -r storage                                                       # восстановление данных из remote
+uv run --locked dvc status                                                                # проверка состояния
 ```
