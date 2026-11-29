@@ -23,37 +23,57 @@
 ## HW-1 baseline
 
 - Commit: `2e619bb0a453933193c5439924548cd7364af8e0`
+- Ветка `hw-1`
 - Run ID: `20261126T044644889736Z`
 - OOF MAP@5: `0.570978478591545`
 - Артефакты: `artifacts/hw1-baseline/`
 - Отчёт: [reports/hw-1.md](reports/hw-1.md)
+
+## HW-2 data
+
+- Ветка: `hw-2`
+- DVC Remote: `storage`
+- data-v1: `8e24253b223af6ecb4810975011c0516674b831b`
+- data-v2: `f95d03a4b53ba1efe86f0f29abeb7bd5ccbcb28f`
+- Raw MD5: `cbd4b783db6ceab06b66d1a5b334e085.dir`
+- Prepared MD5: `0b5208d911f0eb0d4873a9f03e465ff7.dir`
+- Отчёт: [reports/hw-2.md](reports/hw-2.md)
 
 ## Установка и запуск
 
 Требуется Python 3.11+.
 
 ```bash
-git clone https://github.com/CqurFar/2026_AITH_ML_Eng_Practices.git
-cd 2026_AITH_ML_Eng_Practices
+git clone https://github.com/CqurFar/2026_AITH_ML_Eng_Practices.git # клонирование репозитория
+cd 2026_AITH_ML_Eng_Practices # переход в репозиторий
 
-uv sync --locked                                  # зависимости
-uv run --locked pre-commit run --all-files        # проверка кода
+uv sync --locked # зависимости
+uv run --locked pre-commit run --all-files # проверка кода
 
-uv run --locked kaggle auth login                 # авторизация на kaggle
-uv run --locked python -m src.main --help         # список стадий
-uv run --locked python -m src.main download       # загрузка датасета
-uv run --locked python -m src.main prepare        # проверка данных
-uv run --locked python -m src.main eda            # eda и viz
-uv run --locked python -m src.main bake           # предобработка и сохранение тензоров
-uv run --locked python -m src.main train          # обучение
-uv run --locked python -m src.main evaluate       # оценка
-uv run --locked python -m src.main predict        # предсказания
-uv run --locked python -m src.main run-all        # весь пайплайн
+uv run --locked kaggle auth login # авторизация на Kaggle
+uv run --locked python -m src.main --help # список стадий
+uv run --locked python -m src.main download # загрузка датасета
+uv run --locked python -m src.main prepare # проверка данных
+uv run --locked python -m src.main eda # EDA и визуализация
+uv run --locked python -m src.main bake # предобработка и сохранение тензоров
+uv run --locked python -m src.main train # обучение
+uv run --locked python -m src.main evaluate # оценка
+uv run --locked python -m src.main predict # предсказания
+uv run --locked python -m src.main run-all # весь пайплайн
 ```
 
-## Есть шимы, если важно, чтобы команды были как в ТЗ
+## DVC
 
 ```bash
-uv run --locked python -m src.get_data
-uv run --locked python -m src.train
+uv run --locked dvc remote modify --local storage url "$HOME/.dvc/remotes/humpback-whale" # путь к DVC remote
+uv run --locked dvc pull -r storage # восстановление данных
+uv run --locked dvc repro # пересборка данных
+uv run --locked dvc push -r storage # загрузка данных в remote
+```
+
+## Шимы (если важно, чтобы команды были как в ТЗ)
+
+```bash
+uv run --locked python -m src.get_data # загрузка датасета
+uv run --locked python -m src.train # обучение
 ```
