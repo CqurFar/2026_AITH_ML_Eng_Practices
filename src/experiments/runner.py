@@ -24,7 +24,7 @@ from src.experiments.tracking import (
 from src.experiments.variants import VARIANTS, Variant, variant_config
 from src.models.model_building import code_version, git_dirty, train
 from src.steps import step
-from src.utils import sha256_file
+from src.utils import fingerprint, sha256_file
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -38,9 +38,16 @@ def load_or_build_splits(config: TrainingConfig) -> list[Split]:
     if manifest.get("seed") != config.seed or manifest.get("n_folds") != config.n_folds:
         raise ValueError("splits manifest does not match config seed/n_folds")
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    splits, _conflicts, _unknown = build_folds(
-        load_records(config.data_dir, report), config.seed, config.n_folds
+    records = load_records(config.data_dir, report)
+    expected = fingerprint(
+        {
+            "labels": sorted((record.image, record.identity) for record in records),
+            "sha256": report["sha256"],
+        }
     )
+    if manifest.get("fingerprint") != expected:
+        raise ValueError("splits manifest is stale: it does not match the current data")
+    splits, _conflicts, _unknown = build_folds(records, config.seed, config.n_folds)
     return splits
 
 
@@ -90,13 +97,12 @@ def run_experiment(
         }
         log_tags(tags)
         metrics = train(config, list(splits))
+        tags["training.run_id"] = str(metrics["run_id"])
+        log_tags({"training.run_id": tags["training.run_id"]})
         params = {
             **flatten("config", asdict(config)),
             **flatten("environment", metrics["environment"]),
-            "run_id": metrics["run_id"],
             "protocol": metrics["protocol"],
-            "threshold": metrics["threshold"],
-            "runtime_seconds": metrics["runtime_seconds"],
         }
         log_params(params)
         log_metrics(metrics)
@@ -125,6 +131,37 @@ def run_experiment(
         }
 
 
+PATH_PARAMS = frozenset({"artifacts_dir", "checkpoints_dir", "logs_dir", "train_dir"})
+
+
+def config_param_delta(a: dict[str, str], b: dict[str, str]) -> set[str]:
+    keys = {key for key in set(a) | set(b) if key.startswith("config.")}
+    return {
+        key for key in keys if key.split(".", 1)[1] not in PATH_PARAMS and a.get(key) != b.get(key)
+    }
+
+
+def verify_declared_deltas(records: Sequence[dict[str, object]]) -> None:
+    """Read the persisted runs back and check they differ only by declared overrides."""
+    client = mlflow.MlflowClient()
+    params = {
+        str(record["variant"]): client.get_run(str(record["mlflow_run_id"])).data.params
+        for record in records
+    }
+    if "baseline" not in params:
+        return
+    for variant in VARIANTS:
+        if variant.name == "baseline" or variant.name not in params:
+            continue
+        actual = config_param_delta(params["baseline"], params[variant.name])
+        expected = {f"config.{field}" for field in variant.overrides}
+        if actual != expected:
+            raise ValueError(
+                f"{variant.name} differs from baseline in {sorted(actual)}, "
+                f"expected {sorted(expected)}"
+            )
+
+
 def run_experiments(
     base_config: TrainingConfig | None = None,
     tracking_dir: Path | None = None,
@@ -134,14 +171,17 @@ def run_experiments(
     base = base_config or training_config()
     if epochs is not None:
         base = replace(base, epochs=epochs)
+    # HW-3 artifacts live next to the baseline artifacts root, never inside it.
     base = replace(base, artifacts_dir=base.artifacts_dir.parent / "hw3")
     splits = load_or_build_splits(base)
     configure_tracking(tracking_dir or Path("mlruns"), "hw3")
     data_tags = data_version(base)
-    return [
+    records = [
         run_experiment(variant, base_config=base, splits=splits, data_tags=data_tags)
         for variant in variants
     ]
+    verify_declared_deltas(records)
+    return records
 
 
 @step("experiments")

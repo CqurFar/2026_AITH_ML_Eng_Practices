@@ -6,6 +6,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from mlflow.tracking import MlflowClient
 
+from src.config import training_config
+from src.experiments.tracking import latest_finished_runs
 from src.experiments.variants import VARIANTS
 
 COLORS = ("#8c8c8c", "#4c78a8", "#f58518", "#54a24b")
@@ -87,7 +89,7 @@ def main(tracking_dir: Path = Path("mlruns"), output_dir: Path | None = None) ->
     experiment = client.get_experiment_by_name("hw3")
     if experiment is None:
         raise ValueError("MLflow experiment 'hw3' not found")
-    runs = client.search_runs([experiment.experiment_id])
+    runs = list(latest_finished_runs(client, experiment.experiment_id).values())
     histories = {
         display_name(run.data.tags["variant"]): sorted(
             (entry.step, entry.value)
@@ -95,7 +97,7 @@ def main(tracking_dir: Path = Path("mlruns"), output_dir: Path | None = None) ->
         )
         for run in runs
     }
-    destination = output_dir or Path("artifacts/hw3/plots")
+    destination = output_dir or training_config().artifacts_dir.parent / "hw3" / "plots"
     paths = [plot_loss_curves(histories, destination), plot_per_model_loss(histories, destination)]
     for metric in ("map_at_5", "known_map_at_5"):
         values = {

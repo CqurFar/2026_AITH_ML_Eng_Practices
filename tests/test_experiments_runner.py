@@ -8,7 +8,9 @@ import pytest
 import yaml
 from mlflow.tracking import MlflowClient
 from src.config import training_config
+from src.data import Record
 from src.experiments import runner
+from src.utils import fingerprint
 
 
 def _config(tmp_path: Path):
@@ -24,11 +26,18 @@ def _config(tmp_path: Path):
         encoding="utf-8",
     )
     (processed / "audit_report.json").write_text(
-        json.dumps({"pixel_sha256": {}, "issues": []}), encoding="utf-8"
+        json.dumps({"pixel_sha256": {}, "sha256": {}, "issues": []}), encoding="utf-8"
     )
     return training_config(
         data_dir=raw, processed_dir=processed, artifacts_dir=tmp_path / "artifacts"
     )
+
+
+def _write_manifest_fingerprint(config, fingerprint: str) -> None:
+    path = config.processed_dir / "splits_manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["fingerprint"] = fingerprint
+    path.write_text(json.dumps(manifest), encoding="utf-8")
 
 
 def test_load_or_build_splits_uses_manifest_without_prepare(
@@ -36,15 +45,29 @@ def test_load_or_build_splits_uses_manifest_without_prepare(
 ) -> None:
     config = _config(tmp_path)
     sentinel = ["split"]
+    record = Record("first.png", "whale_a", tmp_path / "first.png", "digest")
+    expected = fingerprint({"labels": [("first.png", "whale_a")], "sha256": {}})
+    _write_manifest_fingerprint(config, expected)
 
     def unexpected_prepare(*_args):
         raise AssertionError("prepare must not run")
 
     monkeypatch.setattr(runner, "prepare", unexpected_prepare)
-    monkeypatch.setattr(runner, "load_records", lambda *_args: ["record"])
+    monkeypatch.setattr(runner, "load_records", lambda *_args: [record])
     monkeypatch.setattr(runner, "build_folds", lambda *_args: (sentinel, {}, []))
 
     assert runner.load_or_build_splits(config) is sentinel
+
+
+def test_load_or_build_splits_rejects_stale_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _config(tmp_path)
+    record = Record("first.png", "whale_a", tmp_path / "first.png", "digest")
+    monkeypatch.setattr(runner, "load_records", lambda *_args: [record])
+
+    with pytest.raises(ValueError, match="stale"):
+        runner.load_or_build_splits(config)
 
 
 def test_load_or_build_splits_rejects_manifest_mismatch(tmp_path: Path) -> None:
@@ -137,6 +160,9 @@ def test_run_experiments_logs_three_complete_runs(
         assert run.data.tags["data.version"] == "data-v2"
         assert run.data.tags["data.fingerprint"] == "fp"
         assert run.data.params["config.seed"] == "42"
+        assert "run_id" not in run.data.params
+        assert "runtime_seconds" not in run.data.params
+        assert run.data.tags["training.run_id"].startswith(run.data.params["config.head"])
         assert run.data.params["config.epochs"] == "1"
         assert run.data.metrics["map_at_5"] == 0.5
         assert [artifact.path for artifact in client.list_artifacts(run.info.run_id, "model")] == [
@@ -148,6 +174,13 @@ def test_run_experiments_logs_three_complete_runs(
     assert cosine["config.head"] == "cosine"
     assert baseline["config.unfrozen_blocks"] == "3"
     assert unfrozen["config.unfrozen_blocks"] == "6"
+
+
+def test_config_param_delta_ignores_paths_and_run_metadata() -> None:
+    baseline = {"config.head": "linear", "config.artifacts_dir": "a", "run_id": "1"}
+    variant = {"config.head": "cosine", "config.artifacts_dir": "b", "run_id": "2"}
+
+    assert runner.config_param_delta(baseline, variant) == {"config.head"}
 
 
 def test_runner_module_entrypoint_prints_help(

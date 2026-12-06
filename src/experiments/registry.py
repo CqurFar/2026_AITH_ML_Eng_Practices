@@ -5,7 +5,8 @@ import pandas as pd
 from mlflow.models import infer_signature
 from mlflow.tracking import MlflowClient
 
-from src.experiments.tracking import configure_tracking
+from src.config import training_config
+from src.experiments.tracking import configure_tracking, latest_finished_runs
 from src.experiments.variants import VARIANTS, Variant
 
 REGISTRY_NAME = "humpback-whale-hw3"
@@ -88,8 +89,8 @@ def main(tracking_dir: Path = Path("mlruns")) -> None:
     experiment = client.get_experiment_by_name("hw3")
     if experiment is None:
         raise ValueError("MLflow experiment 'hw3' not found")
-    runs = {run.data.tags["variant"]: run for run in client.search_runs([experiment.experiment_id])}
-    train_dir = _REPO_ROOT / "data/raw/humpback-whale-identification/train"
+    runs = latest_finished_runs(client, experiment.experiment_id)
+    train_dir = training_config().data_dir / "train"
     sample_image = next(path for path in sorted(train_dir.iterdir()) if path.is_file())
     if not client.search_registered_models(f"name='{REGISTRY_NAME}'"):
         client.create_registered_model(
@@ -100,7 +101,9 @@ def main(tracking_dir: Path = Path("mlruns")) -> None:
             ),
         )
     for variant in VARIANTS:
-        run = runs[variant.name]
+        run = runs.get(variant.name)
+        if run is None:
+            raise ValueError(f"No finished MLflow run for variant: {variant.name}")
         # The run already stores the trained model under the "model" artifact path.
         model_path = f"{run.info.artifact_uri}/model/model.pkl"
         version = register_run(client, run.info.run_id, variant, model_path, sample_image)

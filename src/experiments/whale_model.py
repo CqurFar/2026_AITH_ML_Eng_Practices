@@ -12,8 +12,6 @@ from src.preprocessing import load_image, preprocess_image
 
 
 class WhaleClassifier(PythonModel):
-    """PyFunc wrapper around the saved HW-3 model artifact."""
-
     def load_context(self, context) -> None:
         artifact = torch.load(context.artifacts["model"], map_location="cpu", weights_only=True)
         self.classes = list(artifact["classes"])

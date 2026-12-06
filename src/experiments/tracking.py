@@ -111,3 +111,14 @@ def param_delta(a: Mapping[str, str], b: Mapping[str, str]) -> set[str]:
 
 def shared_data_tags(tags: Mapping[str, str]) -> dict[str, str]:
     return {key: value for key, value in tags.items() if key.startswith("data.")}
+
+
+def latest_finished_runs(client: mlflow.MlflowClient, experiment_id: str) -> dict[str, Any]:
+    """Newest finished run per variant; retries cannot shadow an older model."""
+    runs = client.search_runs([experiment_id], order_by=["attributes.start_time DESC"])
+    latest: dict[str, Any] = {}
+    for run in runs:
+        variant = run.data.tags.get("variant")
+        if variant and run.info.status == "FINISHED" and variant not in latest:
+            latest[variant] = run
+    return latest

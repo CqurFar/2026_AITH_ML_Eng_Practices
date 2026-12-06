@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import mlflow
 import pytest
@@ -6,6 +7,7 @@ from mlflow.tracking import MlflowClient
 from src.experiments.tracking import (
     configure_tracking,
     flatten,
+    latest_finished_runs,
     log_artifact,
     log_metrics,
     log_params,
@@ -82,3 +84,25 @@ def test_shared_data_tags_filters_by_prefix() -> None:
     tags = {"data.version": "v2", "git.commit": "abc", "data.seed": "42"}
 
     assert shared_data_tags(tags) == {"data.version": "v2", "data.seed": "42"}
+
+
+def test_latest_finished_runs_keeps_newest_finished_per_variant() -> None:
+    def run(variant: str, status: str, start_time: int) -> SimpleNamespace:
+        return SimpleNamespace(
+            info=SimpleNamespace(status=status, start_time=start_time),
+            data=SimpleNamespace(tags={"variant": variant}),
+        )
+
+    class FakeClient:
+        def search_runs(self, experiment_ids, order_by):
+            assert order_by == ["attributes.start_time DESC"]
+            return [
+                run("baseline", "FINISHED", 3),
+                run("baseline", "FAILED", 2),
+                run("cosine_head", "FINISHED", 1),
+            ]
+
+    latest = latest_finished_runs(FakeClient(), "1")
+
+    assert set(latest) == {"baseline", "cosine_head"}
+    assert latest["baseline"].info.start_time == 3
