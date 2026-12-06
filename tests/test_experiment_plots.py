@@ -2,6 +2,7 @@ from pathlib import Path
 
 from src.experiments.plots import (
     display_name,
+    log_plots,
     plot_loss_curves,
     plot_metric_comparison,
     plot_per_model_loss,
@@ -21,6 +22,24 @@ def test_variants_are_displayed_as_numbered_models() -> None:
         "model 01",
         "model 02",
         "model 03",
+    ]
+
+
+def test_log_plots_attaches_every_plot_to_every_run(tmp_path: Path) -> None:
+    calls = []
+
+    class FakeClient:
+        def log_artifact(self, run_id: str, path: str, artifact_path: str) -> None:
+            calls.append((run_id, Path(path).name, artifact_path))
+
+    paths = [tmp_path / "loss_curves.png", tmp_path / "map_at_5.png"]
+    log_plots(FakeClient(), ["run-1", "run-2"], paths)
+
+    assert calls == [
+        ("run-1", "loss_curves.png", "plots"),
+        ("run-1", "map_at_5.png", "plots"),
+        ("run-2", "loss_curves.png", "plots"),
+        ("run-2", "map_at_5.png", "plots"),
     ]
 
 

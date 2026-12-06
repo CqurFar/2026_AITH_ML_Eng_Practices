@@ -76,6 +76,12 @@ def plot_metric_comparison(values: dict[str, float], metric: str, output_dir: Pa
     return path
 
 
+def log_plots(client: MlflowClient, run_ids: list[str], paths: list[Path]) -> None:
+    for run_id in run_ids:
+        for path in paths:
+            client.log_artifact(run_id, str(path), artifact_path="plots")
+
+
 def main(tracking_dir: Path = Path("mlruns"), output_dir: Path | None = None) -> list[Path]:
     client = MlflowClient(tracking_uri=tracking_dir.resolve().as_uri())
     experiment = client.get_experiment_by_name("hw3")
@@ -99,6 +105,7 @@ def main(tracking_dir: Path = Path("mlruns"), output_dir: Path | None = None) ->
         }
         if values:
             paths.append(plot_metric_comparison(values, metric, destination))
+    log_plots(client, [run.info.run_id for run in runs], paths)
     return paths
 
 
