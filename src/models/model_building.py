@@ -688,13 +688,17 @@ def _publish_compatibility(config: TrainingConfig, run_dir: Path) -> None:
             (staged / filename).replace(config.artifacts_dir / filename)
 
 
-def train(config: TrainingConfig | None = None) -> dict[str, object]:
+def train(
+    config: TrainingConfig | None = None,
+    splits: list[Split] | None = None,
+) -> dict[str, object]:
     config = config or training_config()
     preprocessing = PreprocessingConfig()
     start = perf_counter()
     device = torch.device(CUDAConfig().device)
     print(f"Device: {device}", flush=True)
-    splits = prepare(config.data_dir, config.processed_dir, config.seed, config.n_folds)
+    if splits is None:
+        splits = prepare(config.data_dir, config.processed_dir, config.seed, config.n_folds)
     all_predictions: list[Prediction] = []
     fold_metrics = []
     thresholds = []

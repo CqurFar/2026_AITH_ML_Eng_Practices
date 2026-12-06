@@ -97,7 +97,7 @@ def test_model_artifact_round_trip_preserves_preprocessing_and_class_order(tmp_p
     )
 
 
-def test_train_reuses_one_preprocessing_instance(
+def test_train_reuses_preprocessing_and_prebuilt_splits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     raw_dir = tmp_path / "raw"
@@ -136,14 +136,17 @@ def test_train_reuses_one_preprocessing_instance(
         seen["artifact"] = kwargs["preprocessing"]
         return real_model_artifact(*args, **kwargs)
 
-    monkeypatch.setattr(model_building, "prepare", lambda *_args: [split])
+    def unexpected_prepare(*_args):
+        raise AssertionError("prepare must not run when splits are passed")
+
+    monkeypatch.setattr(model_building, "prepare", unexpected_prepare)
     monkeypatch.setattr(model_building, "CUDAConfig", lambda: SimpleNamespace(device="cpu"))
     monkeypatch.setattr(model_building, "_file_logger", lambda *_args: logging.getLogger(__name__))
     monkeypatch.setattr(model_building, "evaluate_fold", fake_evaluate_fold)
     monkeypatch.setattr(model_building, "fit_model", fake_fit_model)
     monkeypatch.setattr(model_building, "model_artifact", capturing_model_artifact)
     try:
-        model_building.train(config)
+        model_building.train(config, splits=[split])
     finally:
         config_module.load_config.cache_clear()
 
