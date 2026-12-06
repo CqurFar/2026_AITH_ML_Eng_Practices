@@ -24,6 +24,7 @@ from tqdm import tqdm
 from src.config import COMPETITION, CUDAConfig, PreprocessingConfig, TrainingConfig, training_config
 from src.data import Record, Split
 from src.data.prepare_data import prepare
+from src.models.heads import CosineHead
 from src.models.model_evaluation import (
     UNKNOWN,
     Prediction,
@@ -161,14 +162,27 @@ def _file_logger(config: TrainingConfig, name: str) -> logging.Logger:
     return file_logger(config.logs_dir / name, name)
 
 
-def make_model(num_classes: int, pretrained: bool = False, dropout: float = 0.2) -> nn.Module:
+def make_model(
+    num_classes: int,
+    pretrained: bool = False,
+    dropout: float = 0.2,
+    *,
+    head: str = "linear",
+    head_scale: float = 16.0,
+) -> nn.Module:
     if num_classes < 1:
         raise ValueError("num_classes must be positive")
     if not 0 <= dropout < 1:
         raise ValueError("dropout must be in [0, 1)")
     weights = models.MobileNet_V3_Small_Weights.DEFAULT if pretrained else None
     model = models.mobilenet_v3_small(weights=weights, dropout=dropout)
-    model.classifier[-1] = nn.Linear(model.classifier[-1].in_features, num_classes)
+    in_features = model.classifier[-1].in_features
+    if head == "linear":
+        model.classifier[-1] = nn.Linear(in_features, num_classes)
+    elif head == "cosine":
+        model.classifier[-1] = CosineHead(in_features, num_classes, scale=head_scale)
+    else:
+        raise ValueError(f"unknown head: {head}")
     return model
 
 

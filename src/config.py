@@ -3,6 +3,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from math import isfinite
 from pathlib import Path
 from typing import Any, cast
 
@@ -194,12 +195,20 @@ class TrainingConfig:
     augment_on_device: bool = field(
         default_factory=lambda: cast("bool", _section("training")["augment_on_device"])
     )
+    head: str = "linear"
+    head_scale: float = 16.0
 
     def __post_init__(self) -> None:
         if type(self.prefetch_factor) is not int or self.prefetch_factor < 1:
             raise ValueError("prefetch_factor must be a positive integer")
         if type(self.augment_on_device) is not bool:
             raise ValueError("augment_on_device must be a boolean")
+        if self.head not in {"linear", "cosine"}:
+            raise ValueError(f"head must be 'linear' or 'cosine': {self.head}")
+        if not isfinite(self.head_scale) or self.head_scale < 0:
+            raise ValueError("head_scale must be finite and nonnegative")
+        if self.head == "cosine" and self.head_scale <= 0:
+            raise ValueError("cosine head requires a positive head_scale")
 
 
 def training_config(
