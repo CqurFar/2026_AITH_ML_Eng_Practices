@@ -154,3 +154,7 @@ def main() -> None:
     variants = tuple(v for v in VARIANTS if names is None or v.name in names)
     for record in run_experiments(tracking_dir=args.tracking_dir, variants=variants):
         print(record["variant"], record["mlflow_run_id"], flush=True)
+
+
+if __name__ == "__main__":
+    main()

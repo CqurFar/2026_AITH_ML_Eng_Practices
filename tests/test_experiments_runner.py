@@ -1,5 +1,7 @@
 import hashlib
 import json
+import runpy
+import sys
 from pathlib import Path
 
 import pytest
@@ -120,9 +122,14 @@ def test_run_experiments_logs_three_complete_runs(
         "pk_triplet",
     ]
     client = MlflowClient()
+    experiment = client.get_experiment_by_name("hw3")
+    assert experiment is not None
+    assert len(client.search_runs([experiment.experiment_id])) == 3
     runs = [client.get_run(record["mlflow_run_id"]) for record in records]
     for run in runs:
+        assert run.data.tags["variant"] in {"baseline", "cosine_head", "pk_triplet"}
         assert run.data.tags["git.commit"] == "abc123"
+        assert run.data.tags["data.version"] == "data-v2"
         assert run.data.tags["data.fingerprint"] == "fp"
         assert run.data.params["config.seed"] == "42"
         assert run.data.metrics["map_at_5"] == 0.5
@@ -135,3 +142,15 @@ def test_run_experiments_logs_three_complete_runs(
     assert cosine["config.head"] == "cosine"
     assert baseline["config.sampler"] == "random"
     assert pk_triplet["config.sampler"] == "pk"
+
+
+def test_runner_module_entrypoint_prints_help(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["runner", "--help"])
+
+    with pytest.raises(SystemExit) as exc_info:
+        runpy.run_module("src.experiments.runner", run_name="__main__")
+
+    assert exc_info.value.code == 0
+    assert "--variants" in capsys.readouterr().out
