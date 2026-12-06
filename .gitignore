@@ -18,6 +18,9 @@ wheels/
 /graft/
 .opencode/
 
+# MLflow
+mlruns/
+
 # Артефакты (содержимое игнорируется, папка сохраняется через .gitkeep)
 /artifacts/*
 !/artifacts/.gitkeep

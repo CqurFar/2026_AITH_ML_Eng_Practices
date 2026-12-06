@@ -18,8 +18,14 @@ STAGE_MODULES = {
     "train": ("src.models.model_building",),
     "evaluate": ("src.models.model_evaluation",),
     "predict": ("src.models.model_prediction",),
+    "experiments": ("src.experiments.runner",),
 }
-RUN_ALL_MODULES = tuple(module for modules in STAGE_MODULES.values() for module in modules)
+RUN_ALL_MODULES = tuple(
+    module
+    for stage, modules in STAGE_MODULES.items()
+    if stage != "experiments"
+    for module in modules
+)
 
 
 def main(argv: list[str] | None = None) -> int:

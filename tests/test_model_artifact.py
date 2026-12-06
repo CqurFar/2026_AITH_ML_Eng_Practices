@@ -10,7 +10,8 @@ import torch
 from PIL import Image
 from src.config import PreprocessingConfig, training_config
 from src.data import Record, Split
-from src.models import model_building
+from src.models import model_building, model_prediction
+from src.models.heads import CosineHead
 from src.preprocessing import preprocess_image
 from torch import nn
 
@@ -71,6 +72,7 @@ def test_model_artifact_round_trip_preserves_preprocessing_and_class_order(tmp_p
         "environment",
     }
     assert required <= artifact.keys()
+    assert artifact["architecture"]["head"] == "linear"
     assert "image_size" not in artifact
     assert artifact["data_fingerprint"] == hashlib.sha256(train_csv).hexdigest()
     assert artifact["dataset_fingerprint"] == "test-dataset"
@@ -95,7 +97,7 @@ def test_model_artifact_round_trip_preserves_preprocessing_and_class_order(tmp_p
     )
 
 
-def test_train_reuses_one_preprocessing_instance(
+def test_train_reuses_preprocessing_and_prebuilt_splits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     raw_dir = tmp_path / "raw"
@@ -134,14 +136,17 @@ def test_train_reuses_one_preprocessing_instance(
         seen["artifact"] = kwargs["preprocessing"]
         return real_model_artifact(*args, **kwargs)
 
-    monkeypatch.setattr(model_building, "prepare", lambda *_args: [split])
+    def unexpected_prepare(*_args):
+        raise AssertionError("prepare must not run when splits are passed")
+
+    monkeypatch.setattr(model_building, "prepare", unexpected_prepare)
     monkeypatch.setattr(model_building, "CUDAConfig", lambda: SimpleNamespace(device="cpu"))
     monkeypatch.setattr(model_building, "_file_logger", lambda *_args: logging.getLogger(__name__))
     monkeypatch.setattr(model_building, "evaluate_fold", fake_evaluate_fold)
     monkeypatch.setattr(model_building, "fit_model", fake_fit_model)
     monkeypatch.setattr(model_building, "model_artifact", capturing_model_artifact)
     try:
-        model_building.train(config)
+        model_building.train(config, splits=[split])
     finally:
         config_module.load_config.cache_clear()
 
@@ -183,3 +188,33 @@ def test_evaluate_fold_shares_preprocessing_with_fit_and_oof(
     assert len(seen) == 2
     assert seen[0] is preprocessing
     assert seen[1] is preprocessing
+
+
+def test_model_from_checkpoint_defaults_old_artifact_to_linear() -> None:
+    model = model_prediction.model_from_checkpoint({}, ["whale_a", "whale_b"], torch.device("cpu"))
+
+    assert isinstance(model.classifier[-1], nn.Linear)
+
+
+def test_model_from_checkpoint_restores_cosine_head() -> None:
+    checkpoint = {
+        "architecture": {
+            "name": "mobilenet_v3_small",
+            "head": "cosine",
+            "head_scale": 8.0,
+        }
+    }
+
+    model = model_prediction.model_from_checkpoint(
+        checkpoint, ["whale_a", "whale_b"], torch.device("cpu")
+    )
+
+    assert isinstance(model.classifier[-1], CosineHead)
+    assert model.classifier[-1].scale == 8.0
+
+
+def test_model_from_checkpoint_rejects_unknown_architecture() -> None:
+    with pytest.raises(ValueError, match="architecture"):
+        model_prediction.model_from_checkpoint(
+            {"architecture": {"name": "resnet50"}}, ["whale_a"], torch.device("cpu")
+        )

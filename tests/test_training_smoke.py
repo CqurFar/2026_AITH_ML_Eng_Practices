@@ -18,11 +18,28 @@ from torch.utils.data import DataLoader
 from tests.helpers.synthetic_data import make_synthetic_dataset
 
 
+def test_forward_with_embedding_matches_model_logits() -> None:
+    model = model_building.make_model(3, pretrained=False)
+    model.eval()
+    images = torch.randn(2, 3, 32, 32)
+
+    with torch.inference_mode():
+        logits, embedding = model_building.forward_with_embedding(model, images)
+        expected = model(images)
+
+    assert embedding.shape == (2, model.classifier[0].out_features)
+    assert torch.allclose(logits, expected)
+
+
 @pytest.mark.parametrize("augment_on_device", [False, True])
+@pytest.mark.parametrize("head", ["linear", "cosine"])
+@pytest.mark.parametrize("sampler", ["random", "pk"])
 def test_tiny_cpu_training_save_load_predict_parity(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     augment_on_device: bool,
+    head: str,
+    sampler: str,
 ) -> None:
     root = make_synthetic_dataset(tmp_path / "raw", n_identities=2, images_per_identity=2)
     preprocessing = PreprocessingConfig.from_dict(
@@ -50,6 +67,12 @@ def test_tiny_cpu_training_save_load_predict_parity(
         dropout=0.0,
         label_smoothing=0.0,
         augment_on_device=augment_on_device,
+        head=head,
+        head_scale=8.0 if head == "cosine" else 16.0,
+        sampler=sampler,
+        p=2,
+        k=2,
+        triplet_weight=0.2 if sampler == "pk" else 0.0,
     )
     records = load_records(root)
     rows = [(record.image, record.identity) for record in records]
@@ -86,7 +109,13 @@ def test_tiny_cpu_training_save_load_predict_parity(
     try:
         torch.manual_seed(config.seed)
         initial_head = (
-            model_building.make_model(len(classes), pretrained=False, dropout=config.dropout)
+            model_building.make_model(
+                len(classes),
+                pretrained=False,
+                dropout=config.dropout,
+                head=config.head,
+                head_scale=config.head_scale,
+            )
             .classifier[-1]
             .weight.detach()
             .clone()
@@ -170,6 +199,7 @@ def test_tiny_cpu_training_save_load_predict_parity(
             submission = list(csv.DictReader(file))
 
         assert artifact["classes"] == classes
+        assert artifact["architecture"]["head"] == head
         assert artifact["preprocessing"] == preprocessing.to_dict()
         assert submission == [
             {"Image": name, "Id": candidates} for name, candidates in zip(test_names, expected_ids)

@@ -30,6 +30,28 @@ def validate_submission(
             raise ValueError("Candidates must be separated by single spaces")
 
 
+def model_from_checkpoint(
+    checkpoint: dict[str, object], classes: list[str], device: torch.device
+) -> torch.nn.Module:
+    architecture = checkpoint.get("architecture", {})
+    if not isinstance(architecture, dict):
+        raise ValueError("Checkpoint architecture must be a mapping")
+    name = architecture.get("name", "mobilenet_v3_small")
+    if name != "mobilenet_v3_small":
+        raise ValueError(f"Unsupported architecture: {name}")
+    head = architecture.get("head", "linear")
+    head_scale = architecture.get("head_scale", 16.0)
+    if (
+        not isinstance(head, str)
+        or isinstance(head_scale, bool)
+        or not isinstance(head_scale, (int, float))
+    ):
+        raise ValueError("Checkpoint architecture has invalid head settings")
+    return make_model(len(classes), pretrained=False, head=head, head_scale=float(head_scale)).to(
+        device
+    )
+
+
 def predict(config: TrainingConfig | None = None, output_path: Path | None = None) -> Path:
     config = config or training_config()
     with (config.data_dir / "sample_submission.csv").open(newline="", encoding="utf-8-sig") as file:
@@ -48,7 +70,7 @@ def predict(config: TrainingConfig | None = None, output_path: Path | None = Non
         config.artifacts_dir / "model.pkl", map_location=device, weights_only=True
     )
     classes = checkpoint["classes"]
-    model = make_model(len(classes), pretrained=False).to(device)
+    model = model_from_checkpoint(checkpoint, classes, device)
     model.load_state_dict(checkpoint["state_dict"])
     model.eval()
     preprocessing = PreprocessingConfig.from_dict(checkpoint["preprocessing"])

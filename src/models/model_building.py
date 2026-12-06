@@ -24,6 +24,8 @@ from tqdm import tqdm
 from src.config import COMPETITION, CUDAConfig, PreprocessingConfig, TrainingConfig, training_config
 from src.data import Record, Split
 from src.data.prepare_data import prepare
+from src.models.heads import CosineHead
+from src.models.losses import batch_hard_triplet
 from src.models.model_evaluation import (
     UNKNOWN,
     Prediction,
@@ -32,6 +34,7 @@ from src.models.model_evaluation import (
     select_threshold,
     summarize,
 )
+from src.models.sampler import PKBatchSampler
 from src.preprocessing import WhaleDataset, normalize_batch
 from src.preprocessing.augmentation import train_augment
 from src.steps import step
@@ -110,6 +113,18 @@ def _split_fingerprint(
     )
 
 
+def _architecture_settings(config: TrainingConfig, num_classes: int) -> dict[str, object]:
+    return {
+        "name": "mobilenet_v3_small",
+        "num_classes": num_classes,
+        "pretrained": config.pretrained,
+        "dropout": config.dropout,
+        "unfrozen_blocks": config.unfrozen_blocks,
+        "head": config.head,
+        "head_scale": config.head_scale,
+    }
+
+
 def fit_context(
     *,
     role: str,
@@ -133,13 +148,7 @@ def fit_context(
         "split_fingerprint": _split_fingerprint(config, role, fold, rows),
         "preprocessing_fingerprint": fingerprint(preprocessing.to_dict()),
         "classes": list(classes),
-        "architecture": {
-            "name": "mobilenet_v3_small",
-            "num_classes": len(classes),
-            "pretrained": config.pretrained,
-            "dropout": config.dropout,
-            "unfrozen_blocks": config.unfrozen_blocks,
-        },
+        "architecture": _architecture_settings(config, len(classes)),
         "optimizer": {
             "name": "AdamW",
             "head_lr": config.head_lr,
@@ -161,15 +170,36 @@ def _file_logger(config: TrainingConfig, name: str) -> logging.Logger:
     return file_logger(config.logs_dir / name, name)
 
 
-def make_model(num_classes: int, pretrained: bool = False, dropout: float = 0.2) -> nn.Module:
+def make_model(
+    num_classes: int,
+    pretrained: bool = False,
+    dropout: float = 0.2,
+    *,
+    head: str = "linear",
+    head_scale: float = 16.0,
+) -> nn.Module:
     if num_classes < 1:
         raise ValueError("num_classes must be positive")
     if not 0 <= dropout < 1:
         raise ValueError("dropout must be in [0, 1)")
     weights = models.MobileNet_V3_Small_Weights.DEFAULT if pretrained else None
     model = models.mobilenet_v3_small(weights=weights, dropout=dropout)
-    model.classifier[-1] = nn.Linear(model.classifier[-1].in_features, num_classes)
+    in_features = model.classifier[-1].in_features
+    if head == "linear":
+        model.classifier[-1] = nn.Linear(in_features, num_classes)
+    elif head == "cosine":
+        model.classifier[-1] = CosineHead(in_features, num_classes, scale=head_scale)
+    else:
+        raise ValueError(f"unknown head: {head}")
     return model
+
+
+def forward_with_embedding(
+    model: MobileNetV3, images: torch.Tensor
+) -> tuple[torch.Tensor, torch.Tensor]:
+    pooled = model.avgpool(model.features(images))
+    embedding = model.classifier[:-1](torch.flatten(pooled, 1))
+    return model.classifier[-1](embedding), embedding
 
 
 def runtime_environment(device: torch.device) -> dict[str, object]:
@@ -205,6 +235,7 @@ def model_artifact(
         "data_fingerprint": sha256_file(config.data_dir / "train.csv"),
         "dataset_fingerprint": _dataset_fingerprint(config),
         "config_fingerprint": fingerprint(settings),
+        "architecture": _architecture_settings(config, len(classes)),
         "environment": runtime_environment(device),
         "config": settings,
     }
@@ -350,19 +381,42 @@ def fit_model(
         train_dir=config.train_dir,
         normalize_on_device=True,
     )
-    loader = DataLoader(
-        dataset,
-        batch_size=config.batch_size,
-        shuffle=True,
-        generator=torch.Generator().manual_seed(seed),
-        num_workers=config.num_workers,
-        pin_memory=config.pin_memory,
-        persistent_workers=config.num_workers > 0,
-        prefetch_factor=config.prefetch_factor if config.num_workers > 0 else None,
-    )
-    model = cast(MobileNetV3, make_model(len(classes), config.pretrained, config.dropout)).to(
-        device
-    )
+    loader_options = {
+        "num_workers": config.num_workers,
+        "pin_memory": config.pin_memory,
+        "persistent_workers": config.num_workers > 0,
+        "prefetch_factor": config.prefetch_factor if config.num_workers > 0 else None,
+    }
+    if config.sampler == "pk":
+        loader = DataLoader(
+            dataset,
+            batch_sampler=PKBatchSampler(
+                [identity for _, identity in rows],
+                config.batch_size,
+                config.p,
+                config.k,
+                seed,
+            ),
+            **loader_options,
+        )
+    else:
+        loader = DataLoader(
+            dataset,
+            batch_size=config.batch_size,
+            shuffle=True,
+            generator=torch.Generator().manual_seed(seed),
+            **loader_options,
+        )
+    model = cast(
+        MobileNetV3,
+        make_model(
+            len(classes),
+            config.pretrained,
+            config.dropout,
+            head=config.head,
+            head_scale=config.head_scale,
+        ),
+    ).to(device)
     blocks = list(model.features.children())
     if not 0 <= config.unfrozen_blocks <= len(blocks):
         raise ValueError(f"unfrozen_blocks must be in [0, {len(blocks)}]")
@@ -412,7 +466,12 @@ def fit_model(
                 [class_index[label] for label in labels], dtype=torch.long, device=device
             )
             optimizer.zero_grad(set_to_none=True)
-            loss = criterion(model(images), label_ids)
+            logits, embedding = forward_with_embedding(model, images)
+            loss = criterion(logits, label_ids)
+            if config.triplet_weight > 0:
+                loss = loss + config.triplet_weight * batch_hard_triplet(
+                    embedding, label_ids, config.triplet_margin
+                )
             loss.backward()
             grad_norm = nn.utils.clip_grad_norm_(trainable, config.grad_clip)
             optimizer.step()
@@ -629,13 +688,17 @@ def _publish_compatibility(config: TrainingConfig, run_dir: Path) -> None:
             (staged / filename).replace(config.artifacts_dir / filename)
 
 
-def train(config: TrainingConfig | None = None) -> dict[str, object]:
+def train(
+    config: TrainingConfig | None = None,
+    splits: list[Split] | None = None,
+) -> dict[str, object]:
     config = config or training_config()
     preprocessing = PreprocessingConfig()
     start = perf_counter()
     device = torch.device(CUDAConfig().device)
     print(f"Device: {device}", flush=True)
-    splits = prepare(config.data_dir, config.processed_dir, config.seed, config.n_folds)
+    if splits is None:
+        splits = prepare(config.data_dir, config.processed_dir, config.seed, config.n_folds)
     all_predictions: list[Prediction] = []
     fold_metrics = []
     thresholds = []

@@ -216,3 +216,81 @@ def test_import_does_not_read_config_yaml(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(Path, "read_text", counting_read_text)
     importlib.reload(config_module)
     assert not any(path.name == "config.yaml" for path in reads)
+
+
+def test_training_config_model_head_defaults() -> None:
+    config = config_module.TrainingConfig()
+    assert config.head == "linear"
+    assert config.head_scale == 16.0
+
+
+@pytest.mark.parametrize("head", ["linear", "cosine"])
+def test_training_config_accepts_supported_heads(head: str) -> None:
+    kwargs = {"head_scale": 8.0} if head == "cosine" else {}
+    assert config_module.TrainingConfig(head=head, **kwargs).head == head
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"head": "arcface"}, "head"),
+        ({"head": "cosine", "head_scale": 0.0}, "head_scale"),
+        ({"head": "cosine", "head_scale": float("nan")}, "head_scale"),
+    ],
+)
+def test_training_config_rejects_invalid_head_options(
+    kwargs: dict[str, object], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        config_module.TrainingConfig(**kwargs)
+
+
+def test_training_config_sampler_defaults() -> None:
+    config = config_module.TrainingConfig()
+    assert config.sampler == "random"
+    assert config.p == 32
+    assert config.k == 2
+
+
+def test_training_config_accepts_pk_sampler_when_shape_matches() -> None:
+    config = config_module.TrainingConfig(sampler="pk", p=16, k=4, batch_size=64)
+    assert config.sampler == "pk"
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"sampler": "identity"}, "sampler"),
+        ({"sampler": "pk", "p": 10, "k": 2, "batch_size": 64}, r"p \* k"),
+        ({"p": 0}, "p"),
+        ({"k": 1}, "k"),
+    ],
+)
+def test_training_config_rejects_invalid_sampler_options(
+    kwargs: dict[str, object], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        config_module.TrainingConfig(**kwargs)
+
+
+def test_training_config_triplet_defaults() -> None:
+    config = config_module.TrainingConfig()
+    assert config.triplet_weight == 0.0
+    assert config.triplet_margin == 0.3
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"triplet_weight": -0.1}, "triplet_weight"),
+        ({"triplet_weight": float("nan")}, "triplet_weight"),
+        ({"triplet_weight": float("inf")}, "triplet_weight"),
+        ({"triplet_margin": 0.0}, "triplet_margin"),
+        ({"triplet_margin": float("nan")}, "triplet_margin"),
+    ],
+)
+def test_training_config_rejects_invalid_triplet_options(
+    kwargs: dict[str, object], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        config_module.TrainingConfig(**kwargs)

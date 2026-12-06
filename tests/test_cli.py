@@ -10,6 +10,7 @@ SINGLE_STAGES = {
     "train": "src.models.model_building",
     "evaluate": "src.models.model_evaluation",
     "predict": "src.models.model_prediction",
+    "experiments": "src.experiments.runner",
 }
 EDA_MODULES = [
     "src.visualization.integrity",
