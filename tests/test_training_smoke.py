@@ -20,11 +20,13 @@ from tests.helpers.synthetic_data import make_synthetic_dataset
 
 @pytest.mark.parametrize("augment_on_device", [False, True])
 @pytest.mark.parametrize("head", ["linear", "cosine"])
+@pytest.mark.parametrize("sampler", ["random", "pk"])
 def test_tiny_cpu_training_save_load_predict_parity(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     augment_on_device: bool,
     head: str,
+    sampler: str,
 ) -> None:
     root = make_synthetic_dataset(tmp_path / "raw", n_identities=2, images_per_identity=2)
     preprocessing = PreprocessingConfig.from_dict(
@@ -54,6 +56,9 @@ def test_tiny_cpu_training_save_load_predict_parity(
         augment_on_device=augment_on_device,
         head=head,
         head_scale=8.0 if head == "cosine" else 16.0,
+        sampler=sampler,
+        p=2,
+        k=2,
     )
     records = load_records(root)
     rows = [(record.image, record.identity) for record in records]

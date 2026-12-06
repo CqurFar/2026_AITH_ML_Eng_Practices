@@ -197,6 +197,9 @@ class TrainingConfig:
     )
     head: str = "linear"
     head_scale: float = 16.0
+    sampler: str = "random"
+    p: int = 32
+    k: int = 2
 
     def __post_init__(self) -> None:
         if type(self.prefetch_factor) is not int or self.prefetch_factor < 1:
@@ -209,6 +212,14 @@ class TrainingConfig:
             raise ValueError("head_scale must be finite and nonnegative")
         if self.head == "cosine" and self.head_scale <= 0:
             raise ValueError("cosine head requires a positive head_scale")
+        if self.sampler not in {"random", "pk"}:
+            raise ValueError(f"sampler must be 'random' or 'pk': {self.sampler}")
+        if type(self.p) is not int or self.p < 1:
+            raise ValueError("p must be a positive integer")
+        if type(self.k) is not int or self.k < 2:
+            raise ValueError("k must be an integer of at least 2")
+        if self.sampler == "pk" and self.p * self.k != self.batch_size:
+            raise ValueError("p * k must equal batch_size for the pk sampler")
 
 
 def training_config(

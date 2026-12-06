@@ -33,6 +33,7 @@ from src.models.model_evaluation import (
     select_threshold,
     summarize,
 )
+from src.models.sampler import PKBatchSampler
 from src.preprocessing import WhaleDataset, normalize_batch
 from src.preprocessing.augmentation import train_augment
 from src.steps import step
@@ -371,16 +372,32 @@ def fit_model(
         train_dir=config.train_dir,
         normalize_on_device=True,
     )
-    loader = DataLoader(
-        dataset,
-        batch_size=config.batch_size,
-        shuffle=True,
-        generator=torch.Generator().manual_seed(seed),
-        num_workers=config.num_workers,
-        pin_memory=config.pin_memory,
-        persistent_workers=config.num_workers > 0,
-        prefetch_factor=config.prefetch_factor if config.num_workers > 0 else None,
-    )
+    loader_options = {
+        "num_workers": config.num_workers,
+        "pin_memory": config.pin_memory,
+        "persistent_workers": config.num_workers > 0,
+        "prefetch_factor": config.prefetch_factor if config.num_workers > 0 else None,
+    }
+    if config.sampler == "pk":
+        loader = DataLoader(
+            dataset,
+            batch_sampler=PKBatchSampler(
+                [identity for _, identity in rows],
+                config.batch_size,
+                config.p,
+                config.k,
+                seed,
+            ),
+            **loader_options,
+        )
+    else:
+        loader = DataLoader(
+            dataset,
+            batch_size=config.batch_size,
+            shuffle=True,
+            generator=torch.Generator().manual_seed(seed),
+            **loader_options,
+        )
     model = cast(
         MobileNetV3,
         make_model(

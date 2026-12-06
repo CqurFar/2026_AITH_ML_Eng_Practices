@@ -243,3 +243,31 @@ def test_training_config_rejects_invalid_head_options(
 ) -> None:
     with pytest.raises(ValueError, match=match):
         config_module.TrainingConfig(**kwargs)
+
+
+def test_training_config_sampler_defaults() -> None:
+    config = config_module.TrainingConfig()
+    assert config.sampler == "random"
+    assert config.p == 32
+    assert config.k == 2
+
+
+def test_training_config_accepts_pk_sampler_when_shape_matches() -> None:
+    config = config_module.TrainingConfig(sampler="pk", p=16, k=4, batch_size=64)
+    assert config.sampler == "pk"
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"sampler": "identity"}, "sampler"),
+        ({"sampler": "pk", "p": 10, "k": 2, "batch_size": 64}, r"p \* k"),
+        ({"p": 0}, "p"),
+        ({"k": 1}, "k"),
+    ],
+)
+def test_training_config_rejects_invalid_sampler_options(
+    kwargs: dict[str, object], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        config_module.TrainingConfig(**kwargs)
