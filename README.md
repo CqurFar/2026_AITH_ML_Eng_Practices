@@ -40,6 +40,19 @@
 - Prepared MD5: `0b5208d911f0eb0d4873a9f03e465ff7.dir`
 - Отчёт: [reports/hw-2.md](reports/hw-2.md)
 
+## HW-3 tracking
+
+- Commit: `dd64e0c243fd1cd164532bcc878cc0c32732cb80`
+- Ветка: `hw-3`
+- MLflow Experiment: `hw3`
+- Model Registry: `humpback-whale-hw3` (версии моделей 1–3)
+- Data: `data-v2`
+- Eval Protocol: `seed=42`, `n_folds=3`, `epochs=5`
+- Runs: `baseline`, `cosine_head`, `unfrozen_blocks`
+- Лучший результат: MAP@5 `0.5973`
+- Run ID: выводится в консоль отдельно для каждого варианта
+- Отчёт: [reports/hw-3.md](reports/hw-3.md)
+
 ## Установка и запуск
 
 ```bash
@@ -69,6 +82,25 @@ uv run --locked dvc remote modify --local storage url "$HOME/.dvc/remotes/humpba
 uv run --locked dvc pull -r storage                                                          # восстановление
 uv run --locked dvc repro                                                                    # пересборка
 uv run --locked dvc push -r storage                                                          # загрузка в remote
+```
+
+## MLflow
+
+```powershell
+# Запуск MLflow в отдельном терминале
+
+$env:MLFLOW_ALLOW_FILE_STORE = "true"   # для работы с локальным file store
+uv run --locked mlflow ui --backend-store-uri file:./mlruns --host 127.0.0.1 --port 5000
+```
+
+```powershell
+# Запуск экспериментов в основном терминале
+
+uv run --locked python -m src.main experiments --epochs 5                           # все runs
+uv run --locked python -m src.main experiments --variants cosine_head --epochs 5    # конкретный run
+
+uv run --locked python -m src.experiments.plots                                     # визуализация экспериментов
+uv run --locked python -m src.experiments.registry                                  # регистрация последних успешных runs в Model Registry
 ```
 
 ## Шимы (если важно, чтобы команды были как в ТЗ)
