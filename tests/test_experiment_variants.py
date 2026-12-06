@@ -14,8 +14,12 @@ def _base(tmp_path: Path) -> TrainingConfig:
     return replace(TrainingConfig(), artifacts_dir=tmp_path / "hw3")
 
 
-def test_variants_are_baseline_cosine_and_pk_triplet() -> None:
-    assert [variant.name for variant in VARIANTS] == ["baseline", "cosine_head", "pk_triplet"]
+def test_variants_are_baseline_cosine_and_unfrozen_blocks() -> None:
+    assert [variant.name for variant in VARIANTS] == [
+        "baseline",
+        "cosine_head",
+        "unfrozen_blocks",
+    ]
 
 
 def test_baseline_has_no_overrides() -> None:

@@ -32,9 +32,9 @@ VARIANTS: tuple[Variant, ...] = (
         {"head": "cosine"},
     ),
     Variant(
-        "pk_triplet",
-        "P×K identity sampler (32×2) + batch-hard triplet (margin 0.3, weight 0.2)",
-        {"sampler": "pk", "triplet_weight": 0.2},
+        "unfrozen_blocks",
+        "more trainable backbone blocks (6 of 13)",
+        {"unfrozen_blocks": 6},
     ),
 )
 

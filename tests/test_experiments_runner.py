@@ -100,7 +100,7 @@ def test_run_experiments_logs_three_complete_runs(
     def fake_train(variant_config, splits):
         assert splits == [split]
         seen_epochs.append(variant_config.epochs)
-        run_id = f"{variant_config.head}-{variant_config.sampler}"
+        run_id = f"{variant_config.head}-{variant_config.sampler}-{variant_config.unfrozen_blocks}"
         run_dir = variant_config.artifacts_dir / "runs" / run_id
         run_dir.mkdir(parents=True)
         for name in ("model.pkl", "metrics.json", "splits_manifest.json"):
@@ -124,7 +124,7 @@ def test_run_experiments_logs_three_complete_runs(
     assert [record["variant"] for record in records] == [
         "baseline",
         "cosine_head",
-        "pk_triplet",
+        "unfrozen_blocks",
     ]
     client = MlflowClient()
     experiment = client.get_experiment_by_name("hw3")
@@ -132,7 +132,7 @@ def test_run_experiments_logs_three_complete_runs(
     assert len(client.search_runs([experiment.experiment_id])) == 3
     runs = [client.get_run(record["mlflow_run_id"]) for record in records]
     for run in runs:
-        assert run.data.tags["variant"] in {"baseline", "cosine_head", "pk_triplet"}
+        assert run.data.tags["variant"] in {"baseline", "cosine_head", "unfrozen_blocks"}
         assert run.data.tags["git.commit"] == "abc123"
         assert run.data.tags["data.version"] == "data-v2"
         assert run.data.tags["data.fingerprint"] == "fp"
@@ -143,11 +143,11 @@ def test_run_experiments_logs_three_complete_runs(
             "model/model.pkl"
         ]
     assert {run.data.tags["data.fingerprint"] for run in runs} == {"fp"}
-    baseline, cosine, pk_triplet = [run.data.params for run in runs]
+    baseline, cosine, unfrozen = [run.data.params for run in runs]
     assert baseline["config.head"] == "linear"
     assert cosine["config.head"] == "cosine"
-    assert baseline["config.sampler"] == "random"
-    assert pk_triplet["config.sampler"] == "pk"
+    assert baseline["config.unfrozen_blocks"] == "3"
+    assert unfrozen["config.unfrozen_blocks"] == "6"
 
 
 def test_runner_module_entrypoint_prints_help(
