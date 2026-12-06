@@ -25,6 +25,7 @@ from src.config import COMPETITION, CUDAConfig, PreprocessingConfig, TrainingCon
 from src.data import Record, Split
 from src.data.prepare_data import prepare
 from src.models.heads import CosineHead
+from src.models.losses import batch_hard_triplet
 from src.models.model_evaluation import (
     UNKNOWN,
     Prediction,
@@ -191,6 +192,14 @@ def make_model(
     else:
         raise ValueError(f"unknown head: {head}")
     return model
+
+
+def forward_with_embedding(
+    model: MobileNetV3, images: torch.Tensor
+) -> tuple[torch.Tensor, torch.Tensor]:
+    pooled = model.avgpool(model.features(images))
+    embedding = model.classifier[:-1](torch.flatten(pooled, 1))
+    return model.classifier[-1](embedding), embedding
 
 
 def runtime_environment(device: torch.device) -> dict[str, object]:
@@ -457,7 +466,12 @@ def fit_model(
                 [class_index[label] for label in labels], dtype=torch.long, device=device
             )
             optimizer.zero_grad(set_to_none=True)
-            loss = criterion(model(images), label_ids)
+            logits, embedding = forward_with_embedding(model, images)
+            loss = criterion(logits, label_ids)
+            if config.triplet_weight > 0:
+                loss = loss + config.triplet_weight * batch_hard_triplet(
+                    embedding, label_ids, config.triplet_margin
+                )
             loss.backward()
             grad_norm = nn.utils.clip_grad_norm_(trainable, config.grad_clip)
             optimizer.step()

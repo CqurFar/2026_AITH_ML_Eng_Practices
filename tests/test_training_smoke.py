@@ -18,6 +18,19 @@ from torch.utils.data import DataLoader
 from tests.helpers.synthetic_data import make_synthetic_dataset
 
 
+def test_forward_with_embedding_matches_model_logits() -> None:
+    model = model_building.make_model(3, pretrained=False)
+    model.eval()
+    images = torch.randn(2, 3, 32, 32)
+
+    with torch.inference_mode():
+        logits, embedding = model_building.forward_with_embedding(model, images)
+        expected = model(images)
+
+    assert embedding.shape == (2, model.classifier[0].out_features)
+    assert torch.allclose(logits, expected)
+
+
 @pytest.mark.parametrize("augment_on_device", [False, True])
 @pytest.mark.parametrize("head", ["linear", "cosine"])
 @pytest.mark.parametrize("sampler", ["random", "pk"])
@@ -59,6 +72,7 @@ def test_tiny_cpu_training_save_load_predict_parity(
         sampler=sampler,
         p=2,
         k=2,
+        triplet_weight=0.2 if sampler == "pk" else 0.0,
     )
     records = load_records(root)
     rows = [(record.image, record.identity) for record in records]

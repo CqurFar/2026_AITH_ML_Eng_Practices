@@ -271,3 +271,26 @@ def test_training_config_rejects_invalid_sampler_options(
 ) -> None:
     with pytest.raises(ValueError, match=match):
         config_module.TrainingConfig(**kwargs)
+
+
+def test_training_config_triplet_defaults() -> None:
+    config = config_module.TrainingConfig()
+    assert config.triplet_weight == 0.0
+    assert config.triplet_margin == 0.3
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"triplet_weight": -0.1}, "triplet_weight"),
+        ({"triplet_weight": float("nan")}, "triplet_weight"),
+        ({"triplet_weight": float("inf")}, "triplet_weight"),
+        ({"triplet_margin": 0.0}, "triplet_margin"),
+        ({"triplet_margin": float("nan")}, "triplet_margin"),
+    ],
+)
+def test_training_config_rejects_invalid_triplet_options(
+    kwargs: dict[str, object], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        config_module.TrainingConfig(**kwargs)

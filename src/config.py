@@ -200,6 +200,8 @@ class TrainingConfig:
     sampler: str = "random"
     p: int = 32
     k: int = 2
+    triplet_weight: float = 0.0
+    triplet_margin: float = 0.3
 
     def __post_init__(self) -> None:
         if type(self.prefetch_factor) is not int or self.prefetch_factor < 1:
@@ -220,6 +222,10 @@ class TrainingConfig:
             raise ValueError("k must be an integer of at least 2")
         if self.sampler == "pk" and self.p * self.k != self.batch_size:
             raise ValueError("p * k must equal batch_size for the pk sampler")
+        if not isfinite(self.triplet_weight) or self.triplet_weight < 0:
+            raise ValueError("triplet_weight must be finite and nonnegative")
+        if not isfinite(self.triplet_margin) or self.triplet_margin <= 0:
+            raise ValueError("triplet_margin must be finite and positive")
 
 
 def training_config(
