@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -76,7 +77,17 @@ def test_fit_context_records_training_identity(tmp_path: Path) -> None:
         "pretrained": config.pretrained,
         "dropout": config.dropout,
         "unfrozen_blocks": config.unfrozen_blocks,
+        "head": config.head,
+        "head_scale": config.head_scale,
     }
+
+
+def test_fit_context_architecture_tracks_head(tmp_path: Path) -> None:
+    config = replace(_config(tmp_path), head="cosine", head_scale=8.0)
+    context = _fit_context(config)
+
+    assert context["architecture"]["head"] == "cosine"
+    assert context["architecture"]["head_scale"] == 8.0
     assert context["optimizer"] == {
         "name": "AdamW",
         "head_lr": config.head_lr,

@@ -111,6 +111,18 @@ def _split_fingerprint(
     )
 
 
+def _architecture_settings(config: TrainingConfig, num_classes: int) -> dict[str, object]:
+    return {
+        "name": "mobilenet_v3_small",
+        "num_classes": num_classes,
+        "pretrained": config.pretrained,
+        "dropout": config.dropout,
+        "unfrozen_blocks": config.unfrozen_blocks,
+        "head": config.head,
+        "head_scale": config.head_scale,
+    }
+
+
 def fit_context(
     *,
     role: str,
@@ -134,13 +146,7 @@ def fit_context(
         "split_fingerprint": _split_fingerprint(config, role, fold, rows),
         "preprocessing_fingerprint": fingerprint(preprocessing.to_dict()),
         "classes": list(classes),
-        "architecture": {
-            "name": "mobilenet_v3_small",
-            "num_classes": len(classes),
-            "pretrained": config.pretrained,
-            "dropout": config.dropout,
-            "unfrozen_blocks": config.unfrozen_blocks,
-        },
+        "architecture": _architecture_settings(config, len(classes)),
         "optimizer": {
             "name": "AdamW",
             "head_lr": config.head_lr,
@@ -219,6 +225,7 @@ def model_artifact(
         "data_fingerprint": sha256_file(config.data_dir / "train.csv"),
         "dataset_fingerprint": _dataset_fingerprint(config),
         "config_fingerprint": fingerprint(settings),
+        "architecture": _architecture_settings(config, len(classes)),
         "environment": runtime_environment(device),
         "config": settings,
     }
@@ -374,9 +381,16 @@ def fit_model(
         persistent_workers=config.num_workers > 0,
         prefetch_factor=config.prefetch_factor if config.num_workers > 0 else None,
     )
-    model = cast(MobileNetV3, make_model(len(classes), config.pretrained, config.dropout)).to(
-        device
-    )
+    model = cast(
+        MobileNetV3,
+        make_model(
+            len(classes),
+            config.pretrained,
+            config.dropout,
+            head=config.head,
+            head_scale=config.head_scale,
+        ),
+    ).to(device)
     blocks = list(model.features.children())
     if not 0 <= config.unfrozen_blocks <= len(blocks):
         raise ValueError(f"unfrozen_blocks must be in [0, {len(blocks)}]")
