@@ -129,8 +129,11 @@ def run_experiments(
     base_config: TrainingConfig | None = None,
     tracking_dir: Path | None = None,
     variants: Sequence[Variant] = VARIANTS,
+    epochs: int | None = None,
 ) -> list[dict[str, object]]:
     base = base_config or training_config()
+    if epochs is not None:
+        base = replace(base, epochs=epochs)
     base = replace(base, artifacts_dir=base.artifacts_dir.parent / "hw3")
     splits = load_or_build_splits(base)
     configure_tracking(tracking_dir or Path("mlruns"), "hw3")
@@ -146,13 +149,16 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--variants", help="comma-separated variant names")
     parser.add_argument("--tracking-dir", type=Path, default=Path("mlruns"))
+    parser.add_argument("--epochs", type=int, help="override epochs for every variant")
     args = parser.parse_args()
     names = set(args.variants.split(",")) if args.variants else None
     known = {variant.name for variant in VARIANTS}
     if names is not None and names - known:
         raise SystemExit(f"unknown variants: {sorted(names - known)}")
     variants = tuple(v for v in VARIANTS if names is None or v.name in names)
-    for record in run_experiments(tracking_dir=args.tracking_dir, variants=variants):
+    for record in run_experiments(
+        tracking_dir=args.tracking_dir, variants=variants, epochs=args.epochs
+    ):
         print(record["variant"], record["mlflow_run_id"], flush=True)
 
 

@@ -95,8 +95,11 @@ def test_run_experiments_logs_three_complete_runs(
     monkeypatch.setattr(runner, "code_version", lambda: "abc123")
     monkeypatch.setattr(runner, "git_dirty", lambda: False)
 
+    seen_epochs = []
+
     def fake_train(variant_config, splits):
         assert splits == [split]
+        seen_epochs.append(variant_config.epochs)
         run_id = f"{variant_config.head}-{variant_config.sampler}"
         run_dir = variant_config.artifacts_dir / "runs" / run_id
         run_dir.mkdir(parents=True)
@@ -114,7 +117,9 @@ def test_run_experiments_logs_three_complete_runs(
 
     monkeypatch.setattr(runner, "train", fake_train)
 
-    records = runner.run_experiments(base_config=config, tracking_dir=tmp_path / "mlruns")
+    records = runner.run_experiments(base_config=config, tracking_dir=tmp_path / "mlruns", epochs=1)
+
+    assert seen_epochs == [1, 1, 1]
 
     assert [record["variant"] for record in records] == [
         "baseline",
@@ -132,6 +137,7 @@ def test_run_experiments_logs_three_complete_runs(
         assert run.data.tags["data.version"] == "data-v2"
         assert run.data.tags["data.fingerprint"] == "fp"
         assert run.data.params["config.seed"] == "42"
+        assert run.data.params["config.epochs"] == "1"
         assert run.data.metrics["map_at_5"] == 0.5
         assert [artifact.path for artifact in client.list_artifacts(run.info.run_id, "model")] == [
             "model/model.pkl"
