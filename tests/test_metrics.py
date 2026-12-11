@@ -1,9 +1,15 @@
+import json
 from pathlib import Path
 
 import pytest
 import torch
 from src.data import Record
-from src.models.model_evaluation import calibration_split, map_at_5, ranked_predictions
+from src.models.model_evaluation import (
+    calibration_split,
+    evaluate,
+    map_at_5,
+    ranked_predictions,
+)
 
 
 @pytest.mark.parametrize("position", [1, 2, 3, 4, 5])
@@ -257,3 +263,55 @@ def test_ranked_predictions_reserve_one_of_five_slots_for_new_whale() -> None:
     assert ranked_predictions(probabilities, classes, threshold=0.0) == [
         ["label_0", "label_1", "label_2", "label_3", "new_whale"]
     ]
+
+
+def test_evaluate_writes_metrics_to_output_file(tmp_path: Path) -> None:
+    predictions = tmp_path / "oof.json"
+    output = tmp_path / "eval.json"
+    predictions.write_text(
+        json.dumps(
+            [
+                {
+                    "image": "a.png",
+                    "cohort": "known",
+                    "target": "whale_a",
+                    "candidates": ["whale_a", "new_whale"],
+                },
+                {
+                    "image": "b.png",
+                    "cohort": "new_whale",
+                    "target": "new_whale",
+                    "candidates": ["whale_b", "new_whale"],
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    metrics = evaluate(predictions, output)
+
+    assert metrics["samples"] == 2
+    assert metrics["map_at_5"] == pytest.approx(0.75)
+    assert json.loads(output.read_text(encoding="utf-8")) == metrics
+
+
+def test_evaluate_returns_metrics_without_writing_when_no_output(tmp_path: Path) -> None:
+    predictions = tmp_path / "oof.json"
+    predictions.write_text(
+        json.dumps(
+            [
+                {
+                    "image": "a.png",
+                    "cohort": "known",
+                    "target": "whale_a",
+                    "candidates": ["whale_a"],
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    metrics = evaluate(predictions)
+
+    assert metrics["map_at_5"] == pytest.approx(1.0)
+    assert not (tmp_path / "eval.json").exists()

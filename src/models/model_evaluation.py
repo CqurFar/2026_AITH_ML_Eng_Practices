@@ -10,7 +10,7 @@ import torch
 from src.config import training_config
 from src.data import Record
 from src.steps import step
-from src.utils import read_json
+from src.utils import read_json, write_json_atomic
 
 UNKNOWN = "new_whale"
 
@@ -131,15 +131,22 @@ def summarize(rows: list[Prediction]) -> dict[str, float | int]:
     return metrics
 
 
+def evaluate(predictions: Path, output: Path | None = None) -> dict[str, float | int]:
+    metrics = summarize(read_json(predictions))
+    if output is not None:
+        write_json_atomic(output, metrics)
+    return metrics
+
+
 @step("validate")
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--predictions", type=Path, default=training_config().artifacts_dir / "oof.json"
     )
+    parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
-    rows = read_json(args.predictions)
-    print(json.dumps(summarize(rows), indent=2))
+    print(json.dumps(evaluate(args.predictions, args.output), indent=2))
 
 
 if __name__ == "__main__":
