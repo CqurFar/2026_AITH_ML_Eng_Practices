@@ -22,3 +22,23 @@ stages:
       - preprocessing
     outs:
     - data/processed/humpback-whale-identification
+  train:
+    cmd: uv run --locked python -m src.models.model_building --artifacts-dir artifacts/hw4
+    deps:
+    - data/processed/humpback-whale-identification
+    - src
+    - pyproject.toml
+    - uv.lock
+    params:
+    - config.yaml:
+      - training
+    outs:
+    - artifacts/hw4/model.pkl
+    - artifacts/hw4/metrics.json
+    - artifacts/hw4/oof.json
+  evaluate:
+    cmd: uv run --locked python -m src.models.model_evaluation --predictions artifacts/hw4/oof.json --output artifacts/hw4/eval.json
+    deps:
+    - artifacts/hw4/oof.json
+    outs:
+    - artifacts/hw4/eval.json
