@@ -1,11 +1,6 @@
 stages:
   get_data:
     cmd: uv run --locked python -m src.data.get_data --destination data/raw/humpback-whale-identification
-    deps:
-    - src
-    - config.yaml
-    - pyproject.toml
-    - uv.lock
     outs:
     - data/raw/humpback-whale-identification
   prepare:
@@ -13,7 +8,6 @@ stages:
     deps:
     - data/raw/humpback-whale-identification
     - src
-    - config.yaml
     - pyproject.toml
     - uv.lock
     params:
@@ -40,5 +34,6 @@ stages:
     cmd: uv run --locked python -m src.models.model_evaluation --predictions artifacts/hw4/oof.json --output artifacts/hw4/eval.json
     deps:
     - artifacts/hw4/oof.json
+    - src
     outs:
     - artifacts/hw4/eval.json

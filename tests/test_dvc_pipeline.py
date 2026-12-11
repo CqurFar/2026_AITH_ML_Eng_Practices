@@ -16,7 +16,7 @@ def _out_paths(stage: dict) -> set[str]:
 
 
 def _dep_paths(stage: dict) -> set[str]:
-    return {entry["path"] if isinstance(entry, dict) else entry for entry in stage["deps"]}
+    return {entry["path"] if isinstance(entry, dict) else entry for entry in stage.get("deps", [])}
 
 
 def test_pipeline_declares_prepare_train_evaluate() -> None:
@@ -43,8 +43,23 @@ def test_train_outputs_model_metrics_and_oof() -> None:
 def test_evaluate_consumes_train_oof_and_writes_eval() -> None:
     evaluate = _stages()["evaluate"]
 
-    assert _dep_paths(evaluate) == {"artifacts/hw4/oof.json"}
+    assert _dep_paths(evaluate) == {"artifacts/hw4/oof.json", "src"}
     assert _out_paths(evaluate) == {"artifacts/hw4/eval.json"}
+
+
+def test_training_param_change_does_not_touch_data_stages() -> None:
+    stages = _stages()
+
+    assert "config.yaml" not in _dep_paths(stages["get_data"])
+    assert "config.yaml" not in _dep_paths(stages["prepare"])
+    assert "src" not in _dep_paths(stages["get_data"])
+    assert _stages()["prepare"]["params"] == [{"config.yaml": ["audit", "preprocessing"]}]
+    assert "config.yaml" not in _dep_paths(stages["train"])
+    assert stages["train"]["params"] == [{"config.yaml": ["training"]}]
+
+
+def test_evaluate_reruns_when_evaluation_code_changes() -> None:
+    assert "src" in _dep_paths(_stages()["evaluate"])
 
 
 def test_train_cmd_does_not_override_epochs_or_folds() -> None:
