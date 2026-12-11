@@ -9,7 +9,7 @@ from src.config import AuditConfig, PreprocessingConfig, _reject_overlap
 from src.data import Split, audit_data, build_folds, load_records
 from src.data.metadata import near_duplicate_candidates
 from src.steps import step
-from src.utils import fingerprint, write_json_atomic
+from src.utils import fingerprint, read_json, write_json_atomic
 
 
 def _persist_manifest(path: Path, manifest: dict[str, object]) -> None:
@@ -20,6 +20,29 @@ def _persist_manifest(path: Path, manifest: dict[str, object]) -> None:
     except (FileNotFoundError, UnicodeDecodeError):
         pass
     write_json_atomic(path, manifest)
+
+
+def load_splits(data_dir: Path, processed_dir: Path, seed: int, n_folds: int) -> list[Split]:
+    """Rebuild the frozen folds from the prepared manifest, without writing."""
+    manifest_path = processed_dir / "splits_manifest.json"
+    report_path = processed_dir / "audit_report.json"
+    if not manifest_path.is_file() or not report_path.is_file():
+        raise ValueError("Prepared splits are missing; run prepare first")
+    manifest = read_json(manifest_path)
+    if manifest.get("seed") != seed or manifest.get("n_folds") != n_folds:
+        raise ValueError("splits manifest does not match seed/n_folds")
+    report = read_json(report_path)
+    records = load_records(data_dir, report)
+    expected = fingerprint(
+        {
+            "labels": sorted((record.image, record.identity) for record in records),
+            "sha256": report["sha256"],
+        }
+    )
+    if manifest.get("fingerprint") != expected:
+        raise ValueError("splits manifest is stale; re-run prepare")
+    splits, _conflicts, _unknown = build_folds(records, seed, n_folds)
+    return splits
 
 
 def prepare(data_dir: Path, processed_dir: Path, seed: int, n_folds: int) -> list[Split]:

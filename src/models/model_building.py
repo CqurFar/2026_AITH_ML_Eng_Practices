@@ -23,7 +23,7 @@ from tqdm import tqdm
 
 from src.config import COMPETITION, CUDAConfig, PreprocessingConfig, TrainingConfig, training_config
 from src.data import Record, Split
-from src.data.prepare_data import prepare
+from src.data.prepare_data import load_splits, prepare
 from src.models.heads import CosineHead
 from src.models.losses import batch_hard_triplet
 from src.models.model_evaluation import (
@@ -808,9 +808,11 @@ def main() -> None:
         processed_dir=args.processed_dir,
         artifacts_dir=args.artifacts_dir,
     )
-    train(
-        replace(config, epochs=args.epochs, n_folds=args.folds, pretrained=not args.no_pretrained)
+    config = replace(
+        config, epochs=args.epochs, n_folds=args.folds, pretrained=not args.no_pretrained
     )
+    splits = load_splits(config.data_dir, config.processed_dir, config.seed, config.n_folds)
+    train(config, splits)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ import polars as pl
 import pytest
 from PIL import Image, ImageOps
 from src.config import ROOT, AuditConfig
-from src.data.prepare_data import main, prepare
+from src.data.prepare_data import load_splits, main, prepare
 
 from tests.helpers.synthetic_data import make_synthetic_dataset
 
@@ -307,3 +307,44 @@ def test_prepare_bake_rerun_is_byte_deterministic(
     second = _snapshot(processed)
 
     assert second == first
+
+
+def test_load_splits_rebuilds_folds_without_writing(tmp_path: Path) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=2, images_per_identity=2)
+    processed = tmp_path / "processed"
+    prepared = prepare(raw, processed, seed=17, n_folds=2)
+    snapshot = _snapshot(processed)
+
+    loaded = load_splits(raw, processed, seed=17, n_folds=2)
+
+    assert _snapshot(processed) == snapshot
+    assert [len(split.train) for split in loaded] == [len(split.train) for split in prepared]
+    for split in loaded:
+        assert split.train and split.known and split.unseen
+
+
+def test_load_splits_rejects_seed_mismatch(tmp_path: Path) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=2, images_per_identity=2)
+    processed = tmp_path / "processed"
+    prepare(raw, processed, seed=17, n_folds=2)
+
+    with pytest.raises(ValueError, match="seed"):
+        load_splits(raw, processed, seed=99, n_folds=2)
+
+
+def test_load_splits_rejects_stale_manifest(tmp_path: Path) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=2, images_per_identity=2)
+    processed = tmp_path / "processed"
+    prepare(raw, processed, seed=17, n_folds=2)
+    # Drop a row so the labels no longer match the manifest fingerprint.
+    (raw / "train.csv").write_text("Image,Id\nwhale_0_0.png,whale_0\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="stale"):
+        load_splits(raw, processed, seed=17, n_folds=2)
+
+
+def test_load_splits_requires_prepared_manifest(tmp_path: Path) -> None:
+    raw = make_synthetic_dataset(tmp_path / "raw", n_identities=2, images_per_identity=2)
+
+    with pytest.raises(ValueError, match="prepare"):
+        load_splits(raw, tmp_path / "processed", seed=17, n_folds=2)
