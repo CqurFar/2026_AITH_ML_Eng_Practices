@@ -18,8 +18,6 @@
 - **GPU:** полное обучение модели на CUDA занимает около 10-15мин
 - **Bake:** чтобы не упираться в CPU-Bound при декодировании и чтении, сначала данные запекаются в uint8 тензоры (7-10мин / 10ГБ)
 
-Параметры препроцессинга и обучения лежат в `config.yaml`.
-
 ## HW-1 baseline
 
 - Commit: `2e619bb0a453933193c5439924548cd7364af8e0`
@@ -52,6 +50,16 @@
 - Лучший результат: MAP@5 `0.5973`
 - Run ID: выводится в консоль отдельно для каждого варианта
 - Отчёт: [reports/hw-3.md](reports/hw-3.md)
+
+## HW-4 pipeline
+
+- Commit: `2cb9c52cb6e0fbd23f2cdafbfb9f20a5fab92c42`
+- Ветка: `hw-4`
+- DVC Pipeline: `get_data, prepare, train eval`
+- Data: `data-v2`
+- Eval Protocol: `seed=42`, `n_folds=3`, `epochs=5`
+- Параметры препроцессинга и обучения вынесены в `config.yaml`
+- Отчёт: [reports/hw-4.md](reports/hw-4.md)
 
 ## Установка и запуск
 
