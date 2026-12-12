@@ -1,6 +1,7 @@
 import argparse
 import json
 import random
+import sys
 from collections import defaultdict
 from pathlib import Path
 from typing import TypedDict
@@ -146,7 +147,11 @@ def main() -> None:
     )
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
-    print(json.dumps(evaluate(args.predictions, args.output), indent=2))
+    try:
+        print(json.dumps(evaluate(args.predictions, args.output), indent=2))
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

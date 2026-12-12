@@ -5,6 +5,7 @@ import platform
 import shutil
 import statistics
 import subprocess
+import sys
 from collections import defaultdict
 from dataclasses import asdict, replace
 from math import isfinite
@@ -811,8 +812,12 @@ def main() -> None:
     config = replace(
         config, epochs=args.epochs, n_folds=args.folds, pretrained=not args.no_pretrained
     )
-    splits = load_splits(config.data_dir, config.processed_dir, config.seed, config.n_folds)
-    train(config, splits)
+    try:
+        splits = load_splits(config.data_dir, config.processed_dir, config.seed, config.n_folds)
+        train(config, splits)
+    except (CheckpointError, OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

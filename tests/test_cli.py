@@ -1,7 +1,9 @@
 import sys
+from pathlib import Path
 
 import pytest
 from src import main as cli
+from src.models import model_building, model_evaluation
 
 SINGLE_STAGES = {
     "download": "src.data.get_data",
@@ -96,3 +98,38 @@ def test_main_defaults_to_process_argv(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cli.main() == 0
 
     assert calls == [("src.models.model_prediction", ["--output", "submission.csv"])]
+
+
+def test_train_cli_reports_clean_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise ValueError("epochs must be positive")
+
+    monkeypatch.setattr(sys, "argv", ["train"])
+    monkeypatch.setattr(model_building, "load_splits", lambda *_args: [])
+    monkeypatch.setattr(model_building, "train", fail)
+
+    with pytest.raises(SystemExit) as exc_info:
+        model_building.main()
+
+    captured = capsys.readouterr()
+    assert exc_info.value.code == 1
+    assert "ERROR: epochs must be positive" in captured.err
+    assert "Traceback" not in captured.out + captured.err
+
+
+def test_evaluate_cli_reports_clean_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    missing = tmp_path / "missing_oof.json"
+    monkeypatch.setattr(sys, "argv", ["validate", "--predictions", str(missing)])
+
+    with pytest.raises(SystemExit) as exc_info:
+        model_evaluation.main()
+
+    captured = capsys.readouterr()
+    assert exc_info.value.code == 1
+    assert "ERROR:" in captured.err
+    assert "missing_oof.json" in captured.err
+    assert "Traceback" not in captured.out + captured.err
