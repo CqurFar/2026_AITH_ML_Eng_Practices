@@ -1,7 +1,7 @@
 schema: '2.0'
 stages:
   get_data:
-    cmd: uv run --locked python -m src.data.get_data --destination
+    cmd: uv run --locked python -m src.data.get_data --destination 
       data/raw/humpback-whale-identification
     deps:
     - path: config.yaml
@@ -10,17 +10,17 @@ stages:
       size: 1054
     - path: pyproject.toml
       hash: md5
-      md5: 5b47485e202024c5f889fefb71a8b72d
-      size: 837
+      md5: da2d27e40072284b951016633e87ab2a
+      size: 880
     - path: src
       hash: md5
-      md5: a3368529ec7094676e57712a3a65d28c.dir
-      size: 110032
-      nfiles: 29
+      md5: f7c5eec53fb73b7536f926c2867df4d6.dir
+      size: 142539
+      nfiles: 39
     - path: uv.lock
       hash: md5
-      md5: fb2c529f6838a2de4bcaeaad5c1e9f89
-      size: 864695
+      md5: d373829eb4191696fdd235277e44f02b
+      size: 1014826
     outs:
     - path: data/raw/humpback-whale-identification
       hash: md5
@@ -28,14 +28,10 @@ stages:
       size: 5954751123
       nfiles: 33323
   prepare:
-    cmd: uv run --locked python -m src.data.prepare_data --data-dir
-      data/raw/humpback-whale-identification --processed-dir
+    cmd: uv run --locked python -m src.data.prepare_data --data-dir 
+      data/raw/humpback-whale-identification --processed-dir 
       data/processed/humpback-whale-identification --bake
     deps:
-    - path: config.yaml
-      hash: md5
-      md5: ea172dd618b02cbda496f09771cdd1d0
-      size: 1054
     - path: data/raw/humpback-whale-identification
       hash: md5
       md5: cbd4b783db6ceab06b66d1a5b334e085.dir
@@ -43,17 +39,17 @@ stages:
       nfiles: 33323
     - path: pyproject.toml
       hash: md5
-      md5: 5b47485e202024c5f889fefb71a8b72d
-      size: 837
+      md5: da2d27e40072284b951016633e87ab2a
+      size: 880
     - path: src
       hash: md5
-      md5: a3368529ec7094676e57712a3a65d28c.dir
-      size: 110032
-      nfiles: 29
+      md5: 116445bf8f990071fad315fcb551d4d9.dir
+      size: 143766
+      nfiles: 39
     - path: uv.lock
       hash: md5
-      md5: fb2c529f6838a2de4bcaeaad5c1e9f89
-      size: 864695
+      md5: d373829eb4191696fdd235277e44f02b
+      size: 1014826
     params:
       config.yaml:
         audit:
@@ -82,3 +78,78 @@ stages:
       md5: 0b5208d911f0eb0d4873a9f03e465ff7.dir
       size: 9999657503
       nfiles: 25367
+  train:
+    cmd: uv run --locked python -m src.models.model_building --artifacts-dir 
+      artifacts/hw4
+    deps:
+    - path: data/processed/humpback-whale-identification
+      hash: md5
+      md5: 0b5208d911f0eb0d4873a9f03e465ff7.dir
+      size: 9999657503
+      nfiles: 25367
+    - path: pyproject.toml
+      hash: md5
+      md5: da2d27e40072284b951016633e87ab2a
+      size: 880
+    - path: src
+      hash: md5
+      md5: 116445bf8f990071fad315fcb551d4d9.dir
+      size: 143766
+      nfiles: 39
+    - path: uv.lock
+      hash: md5
+      md5: d373829eb4191696fdd235277e44f02b
+      size: 1014826
+    params:
+      config.yaml:
+        training:
+          data_dir: data/raw/humpback-whale-identification
+          processed_dir: data/processed/humpback-whale-identification
+          artifacts_dir: artifacts/hw1-baseline
+          seed: 42
+          n_folds: 3
+          epochs: 5
+          batch_size: 64
+          num_workers: 8
+          head_lr: 0.001
+          backbone_lr: 0.0002
+          weight_decay: 0.0001
+          label_smoothing: 0.05
+          grad_clip: 5.0
+          dropout: 0.2
+          unfrozen_blocks: 3
+          pretrained: true
+          pin_memory: true
+          prefetch_factor: 4
+          augment_on_device: true
+    outs:
+    - path: artifacts/hw4/metrics.json
+      hash: md5
+      md5: 05f59e2392457707ec2ae1a1e72eed4c
+      size: 9850
+    - path: artifacts/hw4/model.pkl
+      hash: md5
+      md5: dc9d66e5af459378dabc107c6c54084e
+      size: 26815575
+    - path: artifacts/hw4/oof.json
+      hash: md5
+      md5: dec52d8432f8acf056bacadc0c9dc6df
+      size: 5047147
+  evaluate:
+    cmd: uv run --locked python -m src.models.model_evaluation --predictions 
+      artifacts/hw4/oof.json --output artifacts/hw4/eval.json
+    deps:
+    - path: artifacts/hw4/oof.json
+      hash: md5
+      md5: dec52d8432f8acf056bacadc0c9dc6df
+      size: 5047147
+    - path: src
+      hash: md5
+      md5: 116445bf8f990071fad315fcb551d4d9.dir
+      size: 143766
+      nfiles: 39
+    outs:
+    - path: artifacts/hw4/eval.json
+      hash: md5
+      md5: 80c71a287b12d7b9a45871d9d9aefc2a
+      size: 402
