@@ -1,0 +1,93 @@
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from src.experiments.gitlab_tracking import (
+    ci_job_tags,
+    configure_smoke_tracking,
+    register_model_version,
+)
+
+
+def test_ci_job_tags_returns_gitlab_tag_only_with_job_id() -> None:
+    assert ci_job_tags({}) == {}
+    assert ci_job_tags({"CI_JOB_ID": "12345", "GITLAB_CI": "true"}) == {"gitlab.CI_JOB_ID": "12345"}
+
+
+def test_configure_smoke_tracking_requires_gitlab_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GITLAB_CI", "true")
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    monkeypatch.delenv("MLFLOW_TRACKING_TOKEN", raising=False)
+
+    with pytest.raises(RuntimeError, match="MLFLOW_TRACKING_URI"):
+        configure_smoke_tracking()
+
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "https://gitlab.example/api/v4/projects/1/ml/mlflow")
+    with pytest.raises(RuntimeError, match="MLFLOW_TRACKING_TOKEN"):
+        configure_smoke_tracking()
+
+
+class FakeRegistryClient:
+    def __init__(self) -> None:
+        self.calls: list[tuple[object, ...]] = []
+
+    def create_registered_model(self, name: str, *, description: str) -> object:
+        self.calls.append(("create_registered_model", name, description))
+        return SimpleNamespace(name=name)
+
+    def update_registered_model(self, name: str, *, description: str) -> object:
+        self.calls.append(("update_registered_model", name, description))
+        return SimpleNamespace(name=name)
+
+    def create_model_version(
+        self, name: str, source: str, *, description: str, tags: dict[str, str]
+    ) -> object:
+        self.calls.append(("create_model_version", name, source, description, tags))
+        return SimpleNamespace(version="0.1.0", run_id="model-version-run")
+
+    def get_model_version(self, name: str, version: str) -> object:
+        self.calls.append(("get_model_version", name, version))
+        return SimpleNamespace(version=version, run_id="model-version-run")
+
+    def set_tag(self, run_id: str, key: str, value: str) -> None:
+        self.calls.append(("set_tag", run_id, key, value))
+
+    def log_param(self, run_id: str, key: str, value: str) -> None:
+        self.calls.append(("log_param", run_id, key, value))
+
+    def log_metric(self, run_id: str, key: str, value: float) -> None:
+        self.calls.append(("log_metric", run_id, key, value))
+
+    def log_artifact(self, run_id: str, local_path: str, artifact_path: str = "") -> None:
+        self.calls.append(("log_artifact", run_id, local_path, artifact_path))
+
+
+def test_register_model_version_logs_metrics_artifacts_and_ci_job(tmp_path: Path) -> None:
+    model_file = tmp_path / "model.pkl"
+    model_file.write_bytes(b"model")
+    metrics_file = tmp_path / "metrics.json"
+    metrics_file.write_text("{}", encoding="utf-8")
+    client = FakeRegistryClient()
+
+    version = register_model_version(
+        {"config.epochs": "1"},
+        {"map_at_5": 0.5, "samples": 8},
+        [model_file, metrics_file],
+        client=client,  # type: ignore[arg-type]
+        environ={"CI_JOB_ID": "777", "GITLAB_CI": "true"},
+    )
+
+    assert version == "0.1.0"
+    create_version = next(c for c in client.calls if c[0] == "create_model_version")
+    assert create_version[1] == "humpback-whale-hw5"
+    assert create_version[4]["gitlab.version"] == "0.1.0"
+    assert create_version[4]["gitlab.CI_JOB_ID"] == "777"
+    assert "humpback-whale-identification" in create_version[3]
+    assert "MAP@5=0.5000" in create_version[3]
+    assert ("set_tag", "model-version-run", "gitlab.CI_JOB_ID", "777") in client.calls
+    assert ("log_metric", "model-version-run", "map_at_5", 0.5) in client.calls
+    assert ("log_param", "model-version-run", "config.epochs", "1") in client.calls
+    assert ("log_artifact", "model-version-run", str(model_file), "") in client.calls
+    assert ("log_artifact", "model-version-run", str(metrics_file), "") in client.calls

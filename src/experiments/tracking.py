@@ -81,10 +81,13 @@ def log_metrics(metrics: Mapping[str, object], step: int | None = None) -> None:
         mlflow.log_metrics(chunk, **kwargs)
 
 
-def log_artifact(path: Path, artifact_path: str) -> None:
+def log_artifact(path: Path, artifact_path: str = "") -> None:
     if not path.is_file() or path.stat().st_size == 0:
         raise ValueError(f"artifact is missing or empty: {path}")
-    mlflow.log_artifact(str(path), artifact_path=artifact_path)
+    if artifact_path:
+        mlflow.log_artifact(str(path), artifact_path=artifact_path)
+    else:
+        mlflow.log_artifact(str(path))
 
 
 def verify_run_record(
