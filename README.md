@@ -63,7 +63,16 @@
 
 ## HW-5 GitLab CI
 
-Аккаунт, к которому привязан репозиторий проходит верификацию gitlab
+- Commit: `b25763f65ecf263f24f713767a8a579e4dfe637b`
+- Ветка: `hw-5`
+- CI: `lint`, `test`, `smoke-train`
+- GitLab MLflow Experiment: `hw5`
+- Model Registry: `humpback-whale-hw5` (версия `0.1.0`)
+- Data: `data-v2`, smoke-датасет (`seed=42`, `n_folds=2`, `epochs=1`)
+- Артефакт CI: `artifacts/hw5/metrics.json`
+- Pipeline: https://gitlab.com/morans-group/2026_aith_ml_eng_practices/-/pipelines/3223441006
+- Runner: поднимал собственный GitLab Runner (`shell executor`)
+- Отчёт: [reports/hw-5.md](reports/hw-5.md)
 
 ## Установка и запуск
 
