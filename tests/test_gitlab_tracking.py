@@ -5,6 +5,7 @@ import pytest
 from src.experiments.gitlab_tracking import (
     ci_job_tags,
     configure_smoke_tracking,
+    git_tags,
     register_model_version,
 )
 
@@ -12,6 +13,13 @@ from src.experiments.gitlab_tracking import (
 def test_ci_job_tags_returns_gitlab_tag_only_with_job_id() -> None:
     assert ci_job_tags({}) == {}
     assert ci_job_tags({"CI_JOB_ID": "12345", "GITLAB_CI": "true"}) == {"gitlab.CI_JOB_ID": "12345"}
+
+
+def test_git_tags_uses_gitlab_commit_when_available() -> None:
+    assert git_tags({"CI_COMMIT_SHA": "abc123"}) == {
+        "git.commit": "abc123",
+        "git.dirty": "false",
+    }
 
 
 def test_configure_smoke_tracking_requires_gitlab_variables(

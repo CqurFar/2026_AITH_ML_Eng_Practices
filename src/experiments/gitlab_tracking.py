@@ -47,6 +47,13 @@ def ci_job_tags(environ: Mapping[str, str] | None = None) -> dict[str, str]:
     return {"gitlab.CI_JOB_ID": job_id} if job_id else {}
 
 
+def git_tags(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    env = os.environ if environ is None else environ
+    if env.get("CI_COMMIT_SHA"):
+        return {"git.commit": env["CI_COMMIT_SHA"], "git.dirty": "false"}
+    return {"git.commit": code_version() or "unknown", "git.dirty": str(git_dirty()).lower()}
+
+
 def configure_smoke_tracking(
     experiment_name: str = "hw5", tracking_dir: Path = Path("mlruns")
 ) -> str:
@@ -85,8 +92,7 @@ def log_smoke_run(
         **ci_job_tags(),
         "variant": "smoke",
         "dataset": COMPETITION,
-        "git.commit": code_version() or "unknown",
-        "git.dirty": str(git_dirty()).lower(),
+        **git_tags(),
     }
     artifacts = list(artifacts)
     with mlflow.start_run(run_name="smoke-train") as run:
@@ -156,4 +162,4 @@ def register_model_version(
                 client.log_metric(run_id, sanitize_key(key), numeric)
         for path in artifacts:
             client.log_artifact(run_id, str(path), artifact_path="")
-    return str(getattr(model_version, "version", version))
+    return version
