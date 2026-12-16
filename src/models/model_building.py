@@ -804,15 +804,18 @@ def main() -> None:
     parser.add_argument("--folds", type=int, default=defaults.n_folds)
     parser.add_argument("--no-pretrained", action="store_true")
     args = parser.parse_args()
-    config = training_config(
-        data_dir=args.data_dir,
-        processed_dir=args.processed_dir,
-        artifacts_dir=args.artifacts_dir,
-    )
-    config = replace(
-        config, epochs=args.epochs, n_folds=args.folds, pretrained=not args.no_pretrained
-    )
     try:
+        config = training_config(
+            data_dir=args.data_dir,
+            processed_dir=args.processed_dir,
+            artifacts_dir=args.artifacts_dir,
+        )
+        config = replace(
+            config,
+            epochs=args.epochs,
+            n_folds=args.folds,
+            pretrained=config.pretrained and not args.no_pretrained,
+        )
         splits = load_splits(config.data_dir, config.processed_dir, config.seed, config.n_folds)
         train(config, splits)
     except (CheckpointError, OSError, ValueError) as exc:

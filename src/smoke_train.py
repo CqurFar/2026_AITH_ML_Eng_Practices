@@ -84,18 +84,19 @@ def run_smoke(
     artifacts_dir: Path | None = None,
     *,
     seed: int = 42,
-    tracking_dir: Path = Path("mlruns"),
+    tracking_dir: Path | None = None,
 ) -> dict[str, object]:
     artifacts_dir = (artifacts_dir or ROOT / "artifacts" / "hw5").resolve()
+    tracking_dir = tracking_dir or ROOT / "mlruns"
     with tempfile.TemporaryDirectory(prefix="hw5-smoke-") as temporary:
         raw_dir = Path(temporary) / "raw"
         processed_dir = Path(temporary) / "processed"
         make_smoke_dataset(raw_dir, seed=seed)
-        prepare(raw_dir, processed_dir, seed=seed, n_folds=2)
+        splits = prepare(raw_dir, processed_dir, seed=seed, n_folds=2)
         preprocessing = PreprocessingConfig(data_dir=raw_dir, train_dir=processed_dir / "train")
         bake(train_records(preprocessing), preprocessing)
         config = smoke_config(raw_dir, processed_dir, artifacts_dir, seed=seed)
-        metrics = train(config)
+        metrics = train(config, splits)
         run_dir = config.artifacts_dir / "runs" / str(metrics["run_id"])
         artifacts = [
             run_dir / "model.pkl",

@@ -11,7 +11,7 @@ from src.experiments.plots import (
 HISTORIES = {
     "baseline": [(1, 2.1), (2, 1.7), (3, 1.5)],
     "cosine_head": [(1, 2.0), (2, 1.6), (3, 1.3)],
-    "pk_triplet": [(1, 1.9), (2, 1.5), (3, 1.1)],
+    "unfrozen_blocks": [(1, 1.9), (2, 1.5), (3, 1.1)],
 }
 
 

@@ -8,9 +8,8 @@ import pytest
 import yaml
 from mlflow.tracking import MlflowClient
 from src.config import training_config
-from src.data import Record
+from src.data import Record, prepare_data
 from src.experiments import runner
-from src.utils import fingerprint
 
 
 def _config(tmp_path: Path):
@@ -33,30 +32,25 @@ def _config(tmp_path: Path):
     )
 
 
-def _write_manifest_fingerprint(config, fingerprint: str) -> None:
-    path = config.processed_dir / "splits_manifest.json"
-    manifest = json.loads(path.read_text(encoding="utf-8"))
-    manifest["fingerprint"] = fingerprint
-    path.write_text(json.dumps(manifest), encoding="utf-8")
-
-
 def test_load_or_build_splits_uses_manifest_without_prepare(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = _config(tmp_path)
     sentinel = ["split"]
-    record = Record("first.png", "whale_a", tmp_path / "first.png", "digest")
-    expected = fingerprint({"labels": [("first.png", "whale_a")], "sha256": {}})
-    _write_manifest_fingerprint(config, expected)
+    calls = []
 
     def unexpected_prepare(*_args):
         raise AssertionError("prepare must not run")
 
+    def fake_load_splits(*args):
+        calls.append(args)
+        return sentinel
+
     monkeypatch.setattr(runner, "prepare", unexpected_prepare)
-    monkeypatch.setattr(runner, "load_records", lambda *_args: [record])
-    monkeypatch.setattr(runner, "build_folds", lambda *_args: (sentinel, {}, []))
+    monkeypatch.setattr(runner, "load_splits", fake_load_splits)
 
     assert runner.load_or_build_splits(config) is sentinel
+    assert calls == [(config.data_dir, config.processed_dir, config.seed, config.n_folds)]
 
 
 def test_load_or_build_splits_rejects_stale_manifest(
@@ -64,7 +58,7 @@ def test_load_or_build_splits_rejects_stale_manifest(
 ) -> None:
     config = _config(tmp_path)
     record = Record("first.png", "whale_a", tmp_path / "first.png", "digest")
-    monkeypatch.setattr(runner, "load_records", lambda *_args: [record])
+    monkeypatch.setattr(prepare_data, "load_records", lambda *_args: [record])
 
     with pytest.raises(ValueError, match="stale"):
         runner.load_or_build_splits(config)

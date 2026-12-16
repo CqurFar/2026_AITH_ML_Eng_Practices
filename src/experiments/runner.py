@@ -9,8 +9,7 @@ import yaml
 
 from src.config import COMPETITION, TrainingConfig, training_config
 from src.data import Split
-from src.data.data import build_folds, load_records
-from src.data.prepare_data import prepare
+from src.data.prepare_data import load_splits, prepare
 from src.experiments.tracking import (
     configure_tracking,
     flatten,
@@ -24,7 +23,7 @@ from src.experiments.tracking import (
 from src.experiments.variants import VARIANTS, Variant, variant_config
 from src.models.model_building import code_version, git_dirty, train
 from src.steps import step
-from src.utils import fingerprint, sha256_file
+from src.utils import sha256_file
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -34,21 +33,7 @@ def load_or_build_splits(config: TrainingConfig) -> list[Split]:
     report_path = config.processed_dir / "audit_report.json"
     if not manifest_path.is_file() or not report_path.is_file():
         return prepare(config.data_dir, config.processed_dir, config.seed, config.n_folds)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("seed") != config.seed or manifest.get("n_folds") != config.n_folds:
-        raise ValueError("splits manifest does not match config seed/n_folds")
-    report = json.loads(report_path.read_text(encoding="utf-8"))
-    records = load_records(config.data_dir, report)
-    expected = fingerprint(
-        {
-            "labels": sorted((record.image, record.identity) for record in records),
-            "sha256": report["sha256"],
-        }
-    )
-    if manifest.get("fingerprint") != expected:
-        raise ValueError("splits manifest is stale: it does not match the current data")
-    splits, _conflicts, _unknown = build_folds(records, config.seed, config.n_folds)
-    return splits
+    return load_splits(config.data_dir, config.processed_dir, config.seed, config.n_folds)
 
 
 def data_version(config: TrainingConfig, dvc_lock: Path | None = None) -> dict[str, str]:

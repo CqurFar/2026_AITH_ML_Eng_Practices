@@ -51,7 +51,16 @@ def git_tags(environ: Mapping[str, str] | None = None) -> dict[str, str]:
     env = os.environ if environ is None else environ
     if env.get("CI_COMMIT_SHA"):
         return {"git.commit": env["CI_COMMIT_SHA"], "git.dirty": "false"}
-    return {"git.commit": code_version() or "unknown", "git.dirty": str(git_dirty()).lower()}
+    dirty = git_dirty()
+    return {
+        "git.commit": code_version() or "unknown",
+        "git.dirty": "unknown" if dirty is None else str(dirty).lower(),
+    }
+
+
+def _missing_version_error(exc: MlflowException) -> bool:
+    text = str(exc)
+    return "RESOURCE_DOES_NOT_EXIST" in text or "must be an integer" in text
 
 
 def configure_smoke_tracking(
@@ -152,7 +161,7 @@ def register_model_version(
         model_version = client.get_model_version(model_name, version)
         created = False
     except MlflowException as exc:
-        if "RESOURCE_DOES_NOT_EXIST" not in str(exc):
+        if not _missing_version_error(exc):
             raise
         model_version = client.create_model_version(
             model_name,
