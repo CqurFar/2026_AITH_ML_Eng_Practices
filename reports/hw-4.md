@@ -69,6 +69,7 @@ Data and pipelines are up to date.
 
 ```powershell
 # Граф пайплайна и список стадий
+
 uv run --locked dvc dag
 uv run --locked dvc stage list
 

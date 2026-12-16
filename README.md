@@ -53,7 +53,7 @@
 
 ## HW-4 pipeline
 
-- Commit: `2cb9c52cb6e0fbd23f2cdafbfb9f20a5fab92c42`
+- Commit: `2c2f7e0e1c827483ea234a001e36a43f2a9f386a`
 - Ветка: `hw-4`
 - DVC Pipeline: `get_data, prepare, train eval`
 - Data: `data-v2`
