@@ -2,7 +2,7 @@ from pathlib import Path
 
 from src.config import PreprocessingConfig
 from src.data.prepare_data import prepare
-from src.preprocessing.bake import _train_records, bake
+from src.preprocessing.bake import bake, train_records
 from src.preprocessing.transforms import PREPROCESSING_MANIFEST
 from src.smoke_train import make_smoke_dataset
 
@@ -27,7 +27,7 @@ def test_smoke_dataset_bakes_all_training_images(tmp_path: Path) -> None:
     processed = tmp_path / "processed"
     preprocessing = PreprocessingConfig(data_dir=raw, train_dir=processed / "train")
 
-    count = bake(_train_records(preprocessing), preprocessing)
+    count = bake(train_records(preprocessing), preprocessing)
 
     assert count == 12
     assert (processed / "train" / PREPROCESSING_MANIFEST).is_file()

@@ -37,7 +37,7 @@ def bake(records: list[Record], config: PreprocessingConfig, train_dir: Path | N
     return count
 
 
-def _train_records(config: PreprocessingConfig) -> list[Record]:
+def train_records(config: PreprocessingConfig) -> list[Record]:
     frame = pl.read_csv(config.data_dir / "train.csv")
     return [
         Record(row["Image"], row["Id"], config.data_dir / "train" / row["Image"], "")
@@ -52,7 +52,7 @@ def main() -> None:
     parser.add_argument("--train-dir", type=Path)
     args = parser.parse_args()
     config = PreprocessingConfig(data_dir=args.data_dir, train_dir=args.train_dir)
-    count = bake(_train_records(config), config)
+    count = bake(train_records(config), config)
     print(f"baked {count} images to {config.train_dir}")
 
 

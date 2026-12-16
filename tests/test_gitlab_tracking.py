@@ -58,9 +58,46 @@ def test_configure_smoke_tracking_creates_missing_gitlab_experiment(
     assert events == [("create", "hw5"), ("set", "hw5")]
 
 
+def test_configure_smoke_tracking_accepts_existing_gitlab_experiment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def already_exists(*, name: str) -> None:
+        raise MlflowException("RESOURCE_ALREADY_EXISTS: experiment exists")
+
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "https://gitlab.example/api/v4/projects/1/ml/mlflow")
+    monkeypatch.setenv("MLFLOW_TRACKING_TOKEN", "token")
+    monkeypatch.setenv("GITLAB_CI", "true")
+    monkeypatch.setattr("src.experiments.gitlab_tracking.mlflow.create_experiment", already_exists)
+    monkeypatch.setattr(
+        "src.experiments.gitlab_tracking.mlflow.set_experiment",
+        lambda name: SimpleNamespace(experiment_id="1"),
+    )
+
+    assert configure_smoke_tracking("hw5") == "1"
+
+
+def test_configure_smoke_tracking_surfaces_experiment_creation_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(*, name: str) -> None:
+        raise MlflowException("PERMISSION_DENIED: invalid token")
+
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "https://gitlab.example/api/v4/projects/1/ml/mlflow")
+    monkeypatch.setenv("MLFLOW_TRACKING_TOKEN", "token")
+    monkeypatch.setenv("GITLAB_CI", "true")
+    monkeypatch.setattr("src.experiments.gitlab_tracking.mlflow.create_experiment", forbidden)
+
+    with pytest.raises(RuntimeError, match="Failed to create MLflow experiment"):
+        configure_smoke_tracking("hw5")
+
+
 class FakeRegistryClient:
     def __init__(self) -> None:
         self.calls: list[tuple[object, ...]] = []
+
+    def get_registered_model(self, name: str) -> object:
+        self.calls.append(("get_registered_model", name))
+        raise MlflowException("RESOURCE_DOES_NOT_EXIST: model not found")
 
     def create_registered_model(self, name: str, *, description: str) -> object:
         self.calls.append(("create_registered_model", name, description))
@@ -78,10 +115,7 @@ class FakeRegistryClient:
 
     def get_model_version(self, name: str, version: str) -> object:
         self.calls.append(("get_model_version", name, version))
-        return SimpleNamespace(version=version, run_id="model-version-run")
-
-    def set_tag(self, run_id: str, key: str, value: str) -> None:
-        self.calls.append(("set_tag", run_id, key, value))
+        raise MlflowException("RESOURCE_DOES_NOT_EXIST: model version not found")
 
     def log_param(self, run_id: str, key: str, value: str) -> None:
         self.calls.append(("log_param", run_id, key, value))
@@ -122,16 +156,13 @@ def test_register_model_version_logs_metrics_artifacts_and_ci_job(tmp_path: Path
 
 
 class ExistingVersionClient(FakeRegistryClient):
-    def create_registered_model(self, name: str, *, description: str) -> object:
-        raise MlflowException("already exists")
-
-    def update_registered_model(self, name: str, *, description: str) -> object:
+    def get_registered_model(self, name: str) -> object:
+        self.calls.append(("get_registered_model", name))
         return SimpleNamespace(name=name)
 
-    def create_model_version(
-        self, name: str, source: str, *, description: str, tags: dict[str, str]
-    ) -> object:
-        raise MlflowException("already exists")
+    def get_model_version(self, name: str, version: str) -> object:
+        self.calls.append(("get_model_version", name, version))
+        return SimpleNamespace(version=version, run_id="model-version-run")
 
 
 def test_register_model_version_is_idempotent_for_existing_version(tmp_path: Path) -> None:

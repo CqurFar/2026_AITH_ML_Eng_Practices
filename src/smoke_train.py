@@ -18,7 +18,7 @@ from src.experiments.gitlab_tracking import (
     smoke_params,
 )
 from src.models.model_building import train
-from src.preprocessing.bake import _train_records, bake
+from src.preprocessing.bake import bake, train_records
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -93,7 +93,7 @@ def run_smoke(
         make_smoke_dataset(raw_dir, seed=seed)
         prepare(raw_dir, processed_dir, seed=seed, n_folds=2)
         preprocessing = PreprocessingConfig(data_dir=raw_dir, train_dir=processed_dir / "train")
-        bake(_train_records(preprocessing), preprocessing)
+        bake(train_records(preprocessing), preprocessing)
         config = smoke_config(raw_dir, processed_dir, artifacts_dir, seed=seed)
         metrics = train(config)
         run_dir = config.artifacts_dir / "runs" / str(metrics["run_id"])

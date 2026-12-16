@@ -137,13 +137,13 @@ def main() -> None:
             f"excluded={len(split.excluded)}"
         )
     if args.bake:
-        from src.preprocessing.bake import _train_records, bake
+        from src.preprocessing.bake import bake, train_records
 
         preprocessing_config = PreprocessingConfig(
             data_dir=config.data_dir,
             train_dir=config.processed_dir / "train",
         )
-        count = bake(_train_records(preprocessing_config), preprocessing_config)
+        count = bake(train_records(preprocessing_config), preprocessing_config)
         print(f"baked {count} images to {preprocessing_config.train_dir}")
 
 

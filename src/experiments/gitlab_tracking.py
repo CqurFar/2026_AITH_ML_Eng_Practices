@@ -29,13 +29,13 @@ SMOKE_MODEL_VERSION = "0.1.0"
 
 
 class ModelRegistryClient(Protocol):
+    def get_registered_model(self, name: str) -> Any: ...
     def create_registered_model(self, name: str, *, description: str) -> Any: ...
     def update_registered_model(self, name: str, *, description: str) -> Any: ...
     def create_model_version(
         self, name: str, source: str, *, description: str, tags: dict[str, str]
     ) -> Any: ...
     def get_model_version(self, name: str, version: str) -> Any: ...
-    def set_tag(self, run_id: str, key: str, value: str) -> None: ...
     def log_param(self, run_id: str, key: str, value: str) -> None: ...
     def log_metric(self, run_id: str, key: str, value: float) -> None: ...
     def log_artifact(self, run_id: str, local_path: str, artifact_path: str = "") -> None: ...
@@ -62,8 +62,11 @@ def configure_smoke_tracking(
             raise RuntimeError("MLFLOW_TRACKING_TOKEN CI variable is not set")
         try:
             mlflow.create_experiment(name=experiment_name)
-        except MlflowException:
-            pass
+        except MlflowException as exc:
+            if "RESOURCE_ALREADY_EXISTS" not in str(exc):
+                raise RuntimeError(
+                    f"Failed to create MLflow experiment '{experiment_name}': {exc}"
+                ) from exc
         experiment = mlflow.set_experiment(experiment_name)
         return str(experiment.experiment_id)
     if os.environ.get("GITLAB_CI"):
@@ -138,10 +141,19 @@ def register_model_version(
     version_tags = {"gitlab.version": version, **ci_job_tags(environ)}
     full_description = _version_description(description, metrics)
     try:
+        client.get_registered_model(model_name)
+    except MlflowException as exc:
+        if "RESOURCE_DOES_NOT_EXIST" not in str(exc):
+            raise
         client.create_registered_model(model_name, description=full_description)
-    except MlflowException:
+    else:
         client.update_registered_model(model_name, description=full_description)
     try:
+        model_version = client.get_model_version(model_name, version)
+        created = False
+    except MlflowException as exc:
+        if "RESOURCE_DOES_NOT_EXIST" not in str(exc):
+            raise
         model_version = client.create_model_version(
             model_name,
             source="",
@@ -149,9 +161,6 @@ def register_model_version(
             tags=version_tags,
         )
         created = True
-    except MlflowException:
-        model_version = client.get_model_version(model_name, version)
-        created = False
     run_id = getattr(model_version, "run_id", None)
     if created and run_id:
         for key, value in params.items():

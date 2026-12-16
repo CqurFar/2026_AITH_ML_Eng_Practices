@@ -57,19 +57,23 @@ def register_run(
                 "git.commit": run.data.tags.get("git.commit", "unknown"),
             },
         )
-    version = next(
-        version
-        for version in client.search_model_versions(f"name='{registry_name}'")
-        if version.run_id == run_id
+    model_version = next(
+        (
+            item
+            for item in client.search_model_versions(f"name='{registry_name}'")
+            if item.run_id == run_id
+        ),
+        None,
     )
+    if model_version is None:
+        raise ValueError(f"Registered version for run {run_id} not found: {registry_name}")
     metrics = {
         key: value
         for key in ("map_at_5", "known_map_at_5", "new_whale_map_at_5")
         if (value := run.data.metrics.get(key)) is not None
     }
-    client.update_model_version(
-        registry_name, version.version, version_description(variant, run, metrics)
-    )
+    version = model_version.version
+    client.update_model_version(registry_name, version, version_description(variant, run, metrics))
     for key, value in {
         "variant": variant.name,
         "map_at_5": metrics.get("map_at_5"),
@@ -79,8 +83,8 @@ def register_run(
         "model_uri": model_info.model_uri,
     }.items():
         if value is not None:
-            client.set_model_version_tag(registry_name, version.version, key, str(value))
-    return version.version
+            client.set_model_version_tag(registry_name, version, key, str(value))
+    return version
 
 
 def main(tracking_dir: Path = Path("mlruns")) -> None:
