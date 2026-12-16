@@ -2,6 +2,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from mlflow.exceptions import MlflowException
 from src.experiments.gitlab_tracking import (
     ci_job_tags,
     configure_smoke_tracking,
@@ -114,8 +115,36 @@ def test_register_model_version_logs_metrics_artifacts_and_ci_job(tmp_path: Path
     assert create_version[4]["gitlab.CI_JOB_ID"] == "777"
     assert "humpback-whale-identification" in create_version[3]
     assert "MAP@5=0.5000" in create_version[3]
-    assert ("set_tag", "model-version-run", "gitlab.CI_JOB_ID", "777") in client.calls
     assert ("log_metric", "model-version-run", "map_at_5", 0.5) in client.calls
     assert ("log_param", "model-version-run", "config.epochs", "1") in client.calls
     assert ("log_artifact", "model-version-run", str(model_file), "") in client.calls
     assert ("log_artifact", "model-version-run", str(metrics_file), "") in client.calls
+
+
+class ExistingVersionClient(FakeRegistryClient):
+    def create_registered_model(self, name: str, *, description: str) -> object:
+        raise MlflowException("already exists")
+
+    def update_registered_model(self, name: str, *, description: str) -> object:
+        return SimpleNamespace(name=name)
+
+    def create_model_version(
+        self, name: str, source: str, *, description: str, tags: dict[str, str]
+    ) -> object:
+        raise MlflowException("already exists")
+
+
+def test_register_model_version_is_idempotent_for_existing_version(tmp_path: Path) -> None:
+    client = ExistingVersionClient()
+
+    version = register_model_version(
+        {"config.epochs": "1"},
+        {"map_at_5": 0.5},
+        [tmp_path / "missing.pkl"],
+        client=client,  # type: ignore[arg-type]
+        environ={"CI_JOB_ID": "777", "GITLAB_CI": "true"},
+    )
+
+    assert version == "0.1.0"
+    assert ("get_model_version", "humpback-whale-hw5", "0.1.0") in client.calls
+    assert not any(call[0] in {"log_metric", "log_param", "log_artifact"} for call in client.calls)

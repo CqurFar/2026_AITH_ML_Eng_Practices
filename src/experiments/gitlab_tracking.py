@@ -148,12 +148,12 @@ def register_model_version(
             description=full_description,
             tags=version_tags,
         )
+        created = True
     except MlflowException:
         model_version = client.get_model_version(model_name, version)
+        created = False
     run_id = getattr(model_version, "run_id", None)
-    if run_id:
-        for key, value in ci_job_tags(environ).items():
-            client.set_tag(run_id, key, value)
+    if created and run_id:
         for key, value in params.items():
             client.log_param(run_id, sanitize_key(key), str(value))
         for key, value in metrics.items():
