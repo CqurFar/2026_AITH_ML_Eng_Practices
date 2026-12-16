@@ -29,6 +29,26 @@ def test_configure_smoke_tracking_requires_gitlab_variables(
         configure_smoke_tracking()
 
 
+def test_configure_smoke_tracking_creates_missing_gitlab_experiment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events = []
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "https://gitlab.example/api/v4/projects/1/ml/mlflow")
+    monkeypatch.setenv("MLFLOW_TRACKING_TOKEN", "token")
+    monkeypatch.setenv("GITLAB_CI", "true")
+    monkeypatch.setattr(
+        "src.experiments.gitlab_tracking.mlflow.create_experiment",
+        lambda *, name: events.append(("create", name)),
+    )
+    monkeypatch.setattr(
+        "src.experiments.gitlab_tracking.mlflow.set_experiment",
+        lambda name: events.append(("set", name)) or SimpleNamespace(experiment_id="1"),
+    )
+
+    assert configure_smoke_tracking("hw5") == "1"
+    assert events == [("create", "hw5"), ("set", "hw5")]
+
+
 class FakeRegistryClient:
     def __init__(self) -> None:
         self.calls: list[tuple[object, ...]] = []

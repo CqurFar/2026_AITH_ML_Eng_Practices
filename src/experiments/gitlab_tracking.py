@@ -53,6 +53,10 @@ def configure_smoke_tracking(
     if os.environ.get("MLFLOW_TRACKING_URI"):
         if os.environ.get("GITLAB_CI") and not os.environ.get("MLFLOW_TRACKING_TOKEN"):
             raise RuntimeError("MLFLOW_TRACKING_TOKEN CI variable is not set")
+        try:
+            mlflow.create_experiment(name=experiment_name)
+        except MlflowException:
+            pass
         experiment = mlflow.set_experiment(experiment_name)
         return str(experiment.experiment_id)
     if os.environ.get("GITLAB_CI"):
