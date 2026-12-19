@@ -74,6 +74,17 @@
 - Runner: поднимал собственный GitLab Runner (`shell executor`)
 - Отчёт: [reports/hw-5.md](reports/hw-5.md)
 
+## HW-6 documentation
+
+- Commit: `394b562a04e4554e861915855c256fae9cd9ae8c`
+- Ветка: `hw-6`
+- Сайт: https://cqurfar.github.io/2026_AITH_ML_Eng_Practices/
+- Сборка: `quarto render docs`
+- Публикация: через GitHub Actions, `gh-pages`
+- Отчёт: [reports/hw-6.md](reports/hw-6.md)
+
+![Главная страница сайта](assets/hw-6%20QMD-01.png)
+
 ## Установка и запуск
 
 ```bash
