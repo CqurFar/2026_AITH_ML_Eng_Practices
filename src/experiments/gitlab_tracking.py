@@ -58,9 +58,17 @@ def git_tags(environ: Mapping[str, str] | None = None) -> dict[str, str]:
     }
 
 
-def _missing_version_error(exc: MlflowException) -> bool:
+def _missing_resource_error(exc: MlflowException) -> bool:
     text = str(exc)
-    return "RESOURCE_DOES_NOT_EXIST" in text or "must be an integer" in text
+    return (
+        getattr(exc, "error_code", None) == "RESOURCE_DOES_NOT_EXIST"
+        or "RESOURCE_DOES_NOT_EXIST" in text
+        or "not found" in text.lower()
+    )
+
+
+def _missing_version_error(exc: MlflowException) -> bool:
+    return _missing_resource_error(exc) or "must be an integer" in str(exc)
 
 
 def configure_smoke_tracking(
@@ -152,7 +160,7 @@ def register_model_version(
     try:
         client.get_registered_model(model_name)
     except MlflowException as exc:
-        if "RESOURCE_DOES_NOT_EXIST" not in str(exc):
+        if not _missing_resource_error(exc):
             raise
         client.create_registered_model(model_name, description=full_description)
     else:

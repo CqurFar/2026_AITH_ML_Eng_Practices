@@ -179,3 +179,36 @@ def test_register_model_version_is_idempotent_for_existing_version(tmp_path: Pat
     assert version == "0.1.0"
     assert ("get_model_version", "humpback-whale-hw5", "0.1.0") in client.calls
     assert not any(call[0] in {"log_metric", "log_param", "log_artifact"} for call in client.calls)
+
+
+class PlainNotFoundClient(FakeRegistryClient):
+    def get_registered_model(self, name: str) -> object:
+        self.calls.append(("get_registered_model", name))
+        raise MlflowException(f"Registered Model with name={name} not found")
+
+    def get_model_version(self, name: str, version: str) -> object:
+        self.calls.append(("get_model_version", name, version))
+        raise MlflowException(f"Model version with name={name} and version={version} not found")
+
+
+def test_register_model_version_handles_local_file_store_not_found_message(
+    tmp_path: Path,
+) -> None:
+    model_file = tmp_path / "model.pkl"
+    model_file.write_bytes(b"model")
+    client = PlainNotFoundClient()
+
+    version = register_model_version(
+        {"config.epochs": "1"},
+        {"map_at_5": 0.5},
+        [model_file],
+        client=client,  # type: ignore[arg-type]
+    )
+
+    assert version == "0.1.0"
+    assert (
+        "create_registered_model",
+        "humpback-whale-hw5",
+        "HW-5 smoke model on humpback-whale-identification (data-v2 format) MAP@5=0.5000.",
+    ) in client.calls
+    assert any(call[0] == "create_model_version" for call in client.calls)
