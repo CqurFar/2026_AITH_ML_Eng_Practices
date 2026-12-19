@@ -1,0 +1,35 @@
+project:
+  type: website
+  output-dir: _site
+
+lang: ru
+
+crossref:
+  fig-prefix: "Рис."
+  tbl-prefix: "Табл."
+
+website:
+  title: "Humpback Whale Identification"
+  site-url: https://cqurfar.github.io/2026_AITH_ML_Eng_Practices/
+  repo-url: https://github.com/CqurFar/2026_AITH_ML_Eng_Practices
+  repo-subdir: docs
+  repo-actions: [source]
+  navbar:
+    left:
+      - text: "Задача и данные"
+        href: index.qmd
+    right:
+      - icon: github
+        href: https://github.com/CqurFar/2026_AITH_ML_Eng_Practices
+        aria-label: "GitHub"
+  page-footer:
+    left: "Humpback Whale Identification — учебный ML-проект"
+    right: "Quarto"
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-location: right
+    code-copy: true
+    code-overflow: wrap
