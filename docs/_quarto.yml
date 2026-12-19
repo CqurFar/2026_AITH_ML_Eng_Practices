@@ -18,6 +18,8 @@ website:
     left:
       - text: "Задача и данные"
         href: index.qmd
+      - text: "Установка и запуск"
+        href: setup.qmd
     right:
       - icon: github
         href: https://github.com/CqurFar/2026_AITH_ML_Eng_Practices
