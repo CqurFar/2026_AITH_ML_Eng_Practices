@@ -135,6 +135,22 @@ uv run --locked python -m src.experiments.plots                                 
 uv run --locked python -m src.experiments.registry                                  # регистрация последних успешных runs в Model Registry
 ```
 
+## GitLab CI
+
+```bash
+uv run --locked ruff check src tests           	# линтер
+uv run --locked ruff format --check src tests  	# формат кода
+uv run --locked python -m pytest -q            	# тесты
+uv run --locked python -m src.smoke_train      	# smoke-обучение
+```
+
+## Quarto
+
+```bash
+quarto render docs   	# сборка сайта
+quarto preview docs  	# локальный просмотр
+```
+
 ## Шимы (если важно, чтобы команды были как в ТЗ)
 
 ```bash
