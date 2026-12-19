@@ -4,9 +4,12 @@ subtitle: "Определяем особь кита по фотографии х
 toc: false
 ---
 
-Проект решает задачу Kaggle **Humpback Whale Identification**: по фотографии хвостового плавника нужно определить конкретную особь кита. В репозитории собран воспроизводимый путь от загрузки и подготовки данных до обучения, экспериментов в MLflow и CI.
+Проект решает задачу `Kaggle` **Humpback Whale Identification**: по фотографии хвостового плавника нужно определить конкретную особь кита. Собран полный путь от загрузки и подготовки данных до обучения, экспериментов в `MLflow` и `GitLab CI`
 
-Лучший результат на подготовленной версии данных data-v2 — **MobileNetV3-Small baseline: OOF MAP@5 0.5973**, top-1 accuracy 0.5421, top-5 recall 0.7589.
+Лучший результат на подготовленной версии данных `data-v2` — `MobileNetV3-Small` baseline:
+- `OOF MAP@5 = 0.5973`
+- `top-1 accuracy = 0.5421`
+- `top-5 recall = 0.7589`
 
 :::: {.home-actions}
 [Задача и данные](task-data.qmd){.btn .btn-primary}
@@ -18,8 +21,8 @@ toc: false
 
 | Этап | Что сделано |
 |---|---|
-| HW-1 | Baseline MobileNetV3-Small: подготовка данных, 3-fold CV, OOF MAP@5 `0.5710` |
-| HW-2 | Версионирование данных в DVC, теги `data-v1` и `data-v2`, аудит, folds и bake |
-| HW-3 | Три эксперимента на одинаковом протоколе, логирование в MLflow, графики и сравнение |
-| HW-4 | DVC-пайплайн `get_data → prepare → train → evaluate` с параметрами из `config.yaml` |
-| HW-5 | GitLab CI `lint → test → smoke-train`, smoke-обучение и GitLab MLflow / Model Registry |
+| HW-1 | Baseline `MobileNetV3-Small`: подготовка данных, 3-fold CV, OOF MAP@5 `0.5710` |
+| HW-2 | Версионирование данных в `DVC`, теги `data-v1` и `data-v2`, аудит, folds и bake |
+| HW-3 | Три эксперимента на одинаковом протоколе, логирование в `MLflow`, графики и сравнение |
+| HW-4 | `DVC`-пайплайн `get_data → prepare → train → evaluate` с параметрами из `config.yaml` |
+| HW-5 | `GitLab CI` `lint → test → smoke-train`, smoke-обучение и GitLab `MLflow` + `Model Registry` |

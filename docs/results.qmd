@@ -2,11 +2,27 @@
 title: "Результаты экспериментов"
 ---
 
-Лучший результат показал baseline: **OOF MAP@5 0.5973**, top-1 accuracy 0.5421, top-5 recall 0.7589. Ни cosine-голова, ни разморозка большего числа блоков backbone общий MAP@5 не улучшили.
+Лучший результат показал baseline:
+- `OOF MAP@5 = 0.5973`
+- `top-1 accuracy = 0.5421`
+- `top-5 recall = 0.7589`
+
+Cosine-голова и разморозка большего числа блоков `backbone` общий `MAP@5` не улучшили
 
 ## Протокол
 
-Все три варианта обучались на data-v2 с одинаковым протоколом: seed 42, 3 фолда, 5 эпох, batch size 64. OOF-оценка — 22 356 изображений. Группы: known — известные особи, unseen_identity — новые особи без new_whale, new_whale — класс неизвестного кита (8 230, 8 327 и 5 799 изображений соответственно). Порог new_whale калибруется на отдельной части каждого фолда и усредняется медианой.
+Все три варианта обучались на `data-v2` с одинаковым протоколом:
+- `seed = 42`
+- `folds = 3`
+- `epochs = 5`
+- `batch size = 64`
+
+OOF-оценка — 22 356 изображений. Группы:
+- `known`: известные особи
+- `unseen_identity`: новые особи без `new_whale`
+- `new_whale`: класс неизвестного кита (8 230, 8 327 и 5 799 изображений)
+
+Порог `new_whale` калибруется на отдельной части каждого фолда и усредняется медианой
 
 ## Сравнение HW-3
 
@@ -16,30 +32,30 @@ title: "Результаты экспериментов"
 | `cosine_head` | Cosine-голова, масштаб 16 | 0.5770 | 0.5183 | 0.7552 | 0.2360 | 0.7038 | **0.8790** | 0.043 |
 | `unfrozen_blocks` | 6 обучаемых блоков вместо 3 | 0.5850 | 0.5276 | 0.7559 | 0.2312 | 0.7677 | 0.8247 | 0.292 |
 
-: Сравнение трёх вариантов HW-3 на data-v2. Known, Unseen и New whale — MAP@5 по группам. Источник: метрики запусков HW-3 в MLflow.
+: Сравнение трёх вариантов HW-3 на `data-v2`. Known, Unseen и New whale — `MAP@5` по группам
 
 ## Графики
 
-![Кривые обучения: train loss по эпохам. cosine_head сходится медленнее, unfrozen_blocks — быстрее baseline](assets/figures/hw3_training_loss.png){#fig-hw3-loss}
+![Кривые обучения: `train loss` по эпохам. `cosine_head` сходится медленнее, `unfrozen_blocks` — быстрее baseline](assets/figures/hw3_training_loss.png){#fig-hw3-loss}
 
-![Основные метрики: baseline выше по MAP@5, top-1 accuracy и top-5 recall](assets/figures/hw3_overall_metrics.png){#fig-hw3-overall}
+![Основные метрики: baseline выше по `MAP@5`, `top-1 accuracy` и `top-5 recall`](assets/figures/hw3_overall_metrics.png){#fig-hw3-overall}
 
-![MAP@5 по группам open-set: cosine_head лучше только на new_whale и заметно проигрывает на unseen_identity](assets/figures/hw3_cohort_map_at_5.png){#fig-hw3-cohorts}
+![MAP@5 по группам open-set: `cosine_head` лучше только на `new_whale` и заметно проигрывает на `unseen_identity`](assets/figures/hw3_cohort_map_at_5.png){#fig-hw3-cohorts}
 
 ## Как выбирали конфигурацию
 
-Стартовый baseline — MobileNetV3-Small с линейной головой, 3 обучаемыми блоками backbone, AdamW, cosine-расписанием learning rate, label smoothing 0.05 и dropout 0.2. Проверили два независимых изменения.
+Стартовый baseline — `MobileNetV3-Small` с линейной головой, 3 обучаемыми блоками `backbone`, `AdamW`, cosine-расписанием learning rate, `label smoothing = 0.05` и `dropout = 0.2`. Проверили два независимых изменения
 
-Вариант cosine_head заменил линейную голову на cosine-классификатор с масштабом 16. Он улучшил MAP@5 на new_whale с 0.8387 до 0.8790, но просел на unseen_identity (0.7038 против 0.7853) и снизил общий MAP@5 до 0.5770.
+Вариант `cosine_head` заменил линейную голову на cosine-классификатор с масштабом 16. Он улучшил `MAP@5` на `new_whale` с 0.8387 до 0.8790, но просел на `unseen_identity` (0.7038 против 0.7853) и снизил общий `MAP@5` до 0.5770
 
-Вариант unfrozen_blocks разморозил 6 блоков backbone вместо 3 — прироста не было: MAP@5 0.5850, все группы ниже baseline. В итоговом пайплайне остался baseline; дополнительные механики обучения на идентичностях есть в коде, но в сравнение HW-3 они не входили.
+Вариант `unfrozen_blocks` разморозил 6 блоков `backbone` вместо 3 — прироста не было: `MAP@5` 0.5850, все группы ниже baseline. В итоговом пайплайне остался baseline; дополнительные механики обучения на идентичностях есть в коде, но в сравнение HW-3 они не входили
 
 ## Все этапы проекта
 
 | Этап | Что сделано | Результат |
 |---|---|---|
-| HW-1 | Baseline MobileNetV3-Small, 3-fold CV и OOF-оценка | MAP@5 0.5710 на OOF 22 133 сэмпла (до data-v2) |
-| HW-2 | DVC-версии данных, аудит, folds и bake | `data-v1` (raw) и `data-v2` (processed) |
-| HW-3 | Три эксперимента на data-v2 в MLflow, графики и Model Registry | Лучший результат — baseline MAP@5 0.5973 |
-| HW-4 | DVC-пайплайн `get_data → prepare → train → evaluate` | Воспроизводит MAP@5 0.5973 в `artifacts/hw4/` |
-| HW-5 | GitLab CI `lint → test → smoke-train`, smoke-обучение | Pipeline пройден; smoke MAP@5 0.5 на 8 сэмплах |
+| HW-1 | Baseline `MobileNetV3-Small`, 3-fold CV и OOF-оценка | MAP@5 0.5710 на OOF 22 133 сэмпла (до `data-v2`) |
+| HW-2 | `DVC`-версии данных, аудит, folds и bake | `data-v1` (raw) и `data-v2` (processed) |
+| HW-3 | Три эксперимента на `data-v2` в `MLflow`, графики и `Model Registry` | Лучший результат — baseline MAP@5 0.5973 |
+| HW-4 | `DVC`-пайплайн `get_data → prepare → train → evaluate` | Воспроизводит MAP@5 0.5973 в `artifacts/hw4/` |
+| HW-5 | `GitLab CI` `lint → test → smoke-train`, smoke-обучение | Pipeline пройден; smoke MAP@5 0.5 на 8 сэмплах |
