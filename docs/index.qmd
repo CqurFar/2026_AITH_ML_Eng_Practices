@@ -1,96 +1,25 @@
 ---
-title: "Задача и данные"
+title: "Humpback Whale Identification"
+subtitle: "Определяем особь кита по фотографии хвостового плавника"
+toc: false
 ---
 
-## Задача
+Проект решает задачу Kaggle **Humpback Whale Identification**: по фотографии хвостового плавника нужно определить конкретную особь кита. В репозитории собран воспроизводимый путь от загрузки и подготовки данных до обучения, экспериментов в MLflow и CI.
 
-По фотографии хвостового плавника кита нужно определить конкретную особь.
+Лучший результат на подготовленной версии данных data-v2 — **MobileNetV3-Small baseline: OOF MAP@5 0.5973**, top-1 accuracy 0.5421, top-5 recall 0.7589.
 
-- **Домен:** компьютерное зрение
-- **Задача:** мультиклассовая классификация с open-set классом `new_whale`
-- **Метрика:** MAP@5 — средняя точность по первым пяти предсказанным кандидатам
+:::: {.home-actions}
+[Задача и данные](task-data.qmd){.btn .btn-primary}
+[Установка и запуск](setup.qmd){.btn .btn-outline-primary}
+[Результаты](results.qmd){.btn .btn-outline-primary}
+::::
 
-`new_whale` означает «кит не из известных идентификаторов». Для каждого изображения модель возвращает до пяти кандидатов; если уверенность лучшего известного класса ниже порога, первым ставится `new_whale`. Порог калибруется на отдельной части каждого фолда.
+## Этапы работы
 
-## Данные
-
-- **Источник:** [Kaggle — Humpback Whale Identification](https://www.kaggle.com/competitions/humpback-whale-identification)
-- **Лицензия:** [Subject to Competition Rules](https://www.kaggle.com/competitions/humpback-whale-identification/rules)
-- Соревнование в архиве с 01.03.2019.
-
-| Параметр | Значение |
-|---|---:|
-| Изображений в train | 25 361 |
-| Изображений в test | 7 960 |
-| Всего JPEG (train + test) | 33 321 |
-| Уникальных Id | 5 005: 5 004 известных идентификатора + `new_whale` |
-| Изображений `new_whale` | 9 664 (38.1% train) |
-| Классов из одного изображения | 2 073 (41.4% известных Id) |
-| Известный класс: min / median / max | 1 / 2 / 73 изображения |
-| Проблемы целостности (CSV, файлы, читаемость) | 0 |
-| Совпадения изображений train/test | 0 |
-
-Исходные файлы лежат в `data/raw/humpback-whale-identification/`:
-
-```text
-data/raw/humpback-whale-identification/
-├── train.csv              # Image, Id
-├── sample_submission.csv  # Image, Id
-├── train/                 # 25 361 JPEG
-└── test/                  # 7 960 JPEG
-```
-
-Версия `data-v1` фиксирует raw-данные в DVC (коммит `8e24253`), версия `data-v2` — подготовленные данные (коммит `f95d03a`). DVC remote называется `storage`.
-
-### Подготовка данных
-
-```text
-data/processed/humpback-whale-identification/
-├── audit_report.json
-├── image_metadata.parquet
-├── duplicate_groups.json
-├── class_to_index.json
-├── splits_manifest.json
-└── train/
-    ├── preprocessing.json
-    └── *.npy              # 25 361 HWC uint8, 256×512
-```
-
-`prepare` проверяет CSV, наличие файлов и читаемость изображений, исправляет EXIF-ориентацию, приводит все изображения к RGB, считает SHA-256 файлов и пикселей, dHash для поиска дубликатов и строит детерминированные folds (`seed=42`, `n_folds=3`). Дубликаты и одинаковые пиксельные хэши группируются, чтобы одна и та же особь не попала одновременно в train и validation одного фолда.
-
-`bake` выполняет bilinear resize с сохранением пропорций, центрирует изображение и добавляет padding до `256×512`, затем сохраняет `uint8`-тензоры без нормализации и аугментации. Нормализация по средним `[0.485, 0.456, 0.406]` и std `[0.229, 0.224, 0.225]` применяется во время обучения и инференса. Случайные аугментации в DVC-output не входят.
-
-## EDA: что важно в данных
-
-### Дисбаланс классов и `new_whale`
-
-![EDA: распределение известных классов и топ-10 классов; `new_whale` содержит 9 664 изображения](assets/figures/eda_class_balance.png){#fig-eda-classes}
-
-- 2 073 известных идентификатора встречаются ровно один раз — это 41.4% всех известных Id. Медианный размер известного класса — 2 изображения.
-- `new_whale` — крупнейшая группа: 9 664 изображения, 38.1% train. Поэтому в задаче нужны open-set порог и отдельная метрика по `new_whale`.
-- Дисбаланс и обилие singleton-классов объясняют выбор предобученного `MobileNetV3-Small` и аугментаций.
-
-### Внешний вид изображений
-
-![Примеры случайных train-изображений из EDA-галереи](assets/figures/eda_train_gallery.png){#fig-eda-train-gallery}
-
-![Примеры изображений класса `new_whale` из EDA-галереи](assets/figures/eda_new_whale_gallery.png){#fig-eda-new-whale-gallery}
-
-![EDA: aspect ratio, яркость и размытие для train + test](assets/figures/eda_image_properties.png){#fig-eda-properties}
-
-- В датасете 33 321 JPEG: 29 112 в режиме RGB и 4 209 в режиме L (оттенки серого). Поэтому все изображения приводятся к RGB.
-- Ширина: 77–5 959 px (медиана 1 050), высота: 30–1 575 px (медиана 525). Медианный aspect ratio — 1.752; 128 изображений имеют aspect ratio больше 6. Отсюда resize с сохранением пропорций и padding до 256×512.
-- Средняя яркость: медиана 140.5, разброс 38.5–247.6; размытие (дисперсия лапласиана): медиана 275, но есть длинный хвост и экстремальные значения. Простые фильтры «брак/не брак» не применялись — изображения с экстремальными значениями остались в данных.
-- Дубликаты: одна точная пара (`60a3f2422.jpg` и `7f7a63b8a.jpg`, оба `w_7a8ce16`) и одна near-дубликат пара (`4e1f5e89c.jpg` из `w_1f429ff` и `4e4966cee.jpg` из `new_whale`, расстояние dHash 2). Совпадений между train и test нет.
-
-Полный EDA-отчёт и все графики создаёт команда `uv run --locked python -m src.main eda` в `artifacts/hw1-baseline/eda/{info,plots}/`; на сайт вынесены ключевые наблюдения, которые влияют на пайплайн и модель.
-
-## Как устроен проект
-
-1. **Данные:** `download → prepare → bake`; версии `data-v1` и `data-v2` в DVC.
-2. **Модель:** `MobileNetV3-Small` с линейным или cosine-классификатором; чекпоинт хранит архитектуру, preprocessing, классы и порог.
-3. **Эксперименты HW-3:** три варианта на фиксированном протоколе — `baseline`, `cosine_head`, `unfrozen_blocks`; логирование в MLflow.
-4. **Пайплайн HW-4:** DVC-стадии `get_data → prepare → train → evaluate` с параметрами в `config.yaml`.
-5. **CI HW-5:** GitLab CI `lint → test → smoke-train`; быстрый smoke на синтетическом датасете.
-
-Команды установки, запуска и получения модели — на странице [Установка и запуск](setup.qmd). Таблица и графики экспериментов — на странице [Результаты](results.qmd).
+| Этап | Что сделано |
+|---|---|
+| HW-1 | Baseline MobileNetV3-Small: подготовка данных, 3-fold CV, OOF MAP@5 `0.5710` |
+| HW-2 | Версионирование данных в DVC, теги `data-v1` и `data-v2`, аудит, folds и bake |
+| HW-3 | Три эксперимента на одинаковом протоколе, логирование в MLflow, графики и сравнение |
+| HW-4 | DVC-пайплайн `get_data → prepare → train → evaluate` с параметрами из `config.yaml` |
+| HW-5 | GitLab CI `lint → test → smoke-train`, smoke-обучение и GitLab MLflow / Model Registry |

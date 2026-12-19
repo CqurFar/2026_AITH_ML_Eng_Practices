@@ -2,195 +2,65 @@
 title: "Установка и запуск"
 ---
 
-## Требования
+Ниже два пути. Быстрый проверяет установку и даёт smoke-модель без Kaggle и GPU. Полный обучает модель на реальном датасете. Оба начинаются с клонирования репозитория.
 
-- **Python `>=3.11`** и менеджер пакетов [`uv`](https://docs.astral.sh/uv/getting-started/installation/) — зависимости ставятся из `uv.lock`.
-- **Git**.
-- **NVIDIA GPU с CUDA** — рекомендуется для полного обучения (~10–15 минут). Smoke-путь и тесты работают на CPU.
-- **Аккаунт Kaggle** — только для полного датасета (~5.95 ГБ raw). Для быстрого получения модели Kaggle не нужен.
-- **Quarto** — только для сборки этого сайта; проверено на версии 1.11.9 ([установка](https://quarto.org/docs/get-started/)).
+## Что понадобится
 
-## Быстрый путь: получить модель без Kaggle и GPU
+- Python 3.11+ и менеджер пакетов [uv](https://docs.astral.sh/uv/getting-started/installation/), Git.
+- Для полного пути — NVIDIA GPU с CUDA (желательно) и аккаунт Kaggle с принятыми правилами соревнования. Для быстрого пути они не нужны.
+- Quarto — только для сборки сайта; проверено на версии 1.11.9 ([установка](https://quarto.org/docs/get-started/)).
 
-Этот путь создаёт синтетический мини-датасет в формате соревнования, прогоняет реальный `prepare → bake → train` на CPU/GPU, логирует run в локальный MLflow и регистрирует версию `0.1.0`.
+## Быстрый старт
 
 ```bash
 git clone https://github.com/CqurFar/2026_AITH_ML_Eng_Practices.git
 cd 2026_AITH_ML_Eng_Practices
-
 uv sync --locked
 uv run --locked python -m src.smoke_train
 ```
 
-Ожидаемый результат: команда завершается с кодом `0`, печатает MAP@5 `0.5` на 8 сэмплах и JSON с `model_version: "0.1.0"`; на CUDA занимает около 8 секунд.
+Команда занимает около 8 секунд: создаёт маленький синтетический датасет в формате соревнования, обучает модель и сохраняет `artifacts/hw5/model.pkl`, `metrics.json` и `oof.json`. Дополнительно сохраняется локальный MLflow run в `mlruns/` и регистрируется версия модели `0.1.0`. Ожидаемый MAP@5 на 8 сэмплах — 0.5.
 
-Что появится после запуска:
+## Полный путь на реальных данных
 
-| Путь | Что внутри |
-|---|---|
-| `artifacts/hw5/model.pkl` | чекпоинт smoke-модели (`MobileNetV3-Small`, 4 класса, CPU-совместимый) |
-| `artifacts/hw5/metrics.json` | OOF-метрики smoke-запуска и `final_history` |
-| `artifacts/hw5/oof.json` | OOF-предсказания |
-| `artifacts/hw5/runs/<run_id>/` | неизменяемые артефакты запуска (`model.pkl`, `metrics.json`, `manifest.json`, `oof.json`, `splits_manifest.json`, `environment.json`) |
-| `mlruns/` | локальные experiment `hw5` и Model Registry `humpback-whale-hw5` |
-
-Модель из `artifacts/hw5/model.pkl` готова к загрузке (см. раздел [Модель и артефакты](#модель-и-артефакты)); для предсказаний на test-наборе пройдите полный путь ниже.
-
-## Полный путь: реальный датасет и обучение
-
-Перед загрузкой примите правила соревнования на странице [Kaggle — Humpback Whale Identification](https://www.kaggle.com/competitions/humpback-whale-identification/rules). Нужно около 16 ГБ свободного места на диск.
+Команды выполняются из корня репозитория; перед ними нужны `git clone` и `uv sync --locked` из быстрого старта. Понадобится около 16 ГБ свободного места. Перед загрузкой примите правила соревнования на странице Kaggle.
 
 ```bash
-# 1. Авторизация в Kaggle (откроется браузер)
+# Авторизация в Kaggle (откроется браузер)
 uv run --locked kaggle auth login
 
-# 2. Скачать и проверить raw-датасет (~5.95 ГБ)
+# Скачивание (~5.95 ГБ) и подготовка: аудит, метаданные, дубликаты, folds
 uv run --locked python -m src.main download
-
-# 3. Аудит, метаданные, дубликаты и folds -> data/processed/humpback-whale-identification
 uv run --locked python -m src.main prepare
+```
 
-# 4. Запечь изображения в uint8 256×512 .npy (~7–10 минут, ~10 ГБ)
+`download` сохраняет raw-данные в `data/raw/humpback-whale-identification/`, `prepare` создаёт описание и разбиения в `data/processed/humpback-whale-identification/`.
+
+```bash
+# Запечь изображения в uint8 256×512 (~7–10 минут, ~10 ГБ)
 uv run --locked python -m src.main bake
 
-# 5. 3-fold CV + final refit, 5 эпох -> artifacts/hw1-baseline/model.pkl
+# Обучение: 3-fold CV + final refit, 5 эпох (~10–15 минут на CUDA)
 uv run --locked python -m src.main train
+```
 
-# 6. (опционально) OOF-метрики в stdout; --output сохранит их в JSON
+После `bake` в `data/processed/humpback-whale-identification/train/` появятся `preprocessing.json` и 25 361 файл `.npy`. `train` сохранит модель и отчёт в `artifacts/hw1-baseline/`: `model.pkl`, `metrics.json`, `oof.json`, чекпоинты и логи.
+
+```bash
+# OOF-метрики в консоль; --output сохранит их в JSON
 uv run --locked python -m src.main evaluate
 
-# 7. (опционально) предсказания для test -> artifacts/hw1-baseline/submission.csv
+# Предсказания для test -> artifacts/hw1-baseline/submission.csv
 uv run --locked python -m src.main predict
 ```
 
-Основные артефакты полного пути:
+## Где лежит модель
 
-| Команда | Результат |
-|---|---|
-| `download` | `data/raw/humpback-whale-identification/{train.csv, sample_submission.csv, train/, test/}` |
-| `prepare` | `data/processed/humpback-whale-identification/{audit_report.json, image_metadata.parquet, duplicate_groups.json, class_to_index.json, splits_manifest.json}` |
-| `bake` | `data/processed/humpback-whale-identification/train/{preprocessing.json, *.npy}` — 25 361 тензор `uint8 256×512×3` |
-| `train` | `artifacts/hw1-baseline/{model.pkl, metrics.json, oof.json, latest.json}`, `runs/`, `checkpoints/`, `logs/` |
-| `evaluate` | OOF-метрики `MAP@5`, top-1, top-5 recall и метрики по группам `known` / `unseen_identity` / `new_whale` |
-| `predict` | `artifacts/hw1-baseline/submission.csv` — до 5 кандидатов на изображение |
+- `artifacts/hw5/model.pkl` — smoke-модель после быстрого старта.
+- `artifacts/hw1-baseline/model.pkl` — модель после полного обучения.
 
-Параметры обучения (`epochs`, `batch_size`, learning rate, `unfrozen_blocks`, `head`, `sampler`, `triplet_weight` и др.) задаются в `config.yaml` в секции `training`; CLI-аргументы `train` могут переопределить пути, `--epochs`, `--folds`, `--no-pretrained`. После обучения можно отдельно пересчитать метрики из `oof.json`:
+Оба файла устроены одинаково: внутри сохранены веса, список классов, порог `new_whale`, параметры preprocessing и архитектура (`MobileNetV3-Small`, голова, число обучаемых блоков). Команда `predict` загружает `model.pkl` и сама восстанавливает из него модель.
 
-```bash
-uv run --locked python -m src.models.model_evaluation \
-  --predictions artifacts/hw1-baseline/oof.json \
-  --output artifacts/hw1-baseline/eval.json
-```
+## Дальше
 
-### EDA-графики (опционально)
-
-```bash
-uv run --locked python -m src.main eda
-```
-
-Скрипты визуализации читают `data/raw/humpback-whale-identification/` и сохраняют отчёт и графики в `artifacts/hw1-baseline/eda/{info,plots}/` согласно секции `eda` в `config.yaml`.
-
-## DVC-пайплайн
-
-DVC объединяет стадии `get_data → prepare → train → evaluate` в `dvc.yaml`; параметры стадий читаются из `config.yaml`.
-
-```bash
-# Посмотреть граф и список стадий
-uv run --locked dvc dag
-uv run --locked dvc stage list
-
-# Проверить состояние и пересчитать только устаревшие стадии
-uv run --locked dvc status
-uv run --locked dvc repro
-```
-
-`dvc repro` создаёт `artifacts/hw4/{model.pkl, metrics.json, oof.json, eval.json}`. Повторный `dvc repro` без изменений пропускает все стадии. Если изменить, например, `training.epochs` в `config.yaml`, пересчитаются только `train` и `evaluate`, а `get_data`/`prepare` останутся в кэше. Если raw-данных нет, стадия `get_data` скачает их с Kaggle (нужна авторизация).
-
-Если данные лежат в локальном DVC-хранилище, сначала укажите путь к нему (локальная настройка, не коммитится):
-
-```bash
-uv run --locked dvc remote modify --local storage url "<путь-к-локальному-хранилищу>"
-uv run --locked dvc pull -r storage
-```
-
-Загрузить результаты обратно в remote:
-
-```bash
-uv run --locked dvc push -r storage
-```
-
-## Эксперименты HW-3 и MLflow
-
-Команды ниже требуют подготовленных данных `data-v2` в `data/processed/humpback-whale-identification/`: выполните полный путь выше или `uv run --locked dvc pull -r storage` с настроенным remote.
-
-Запуск локального MLflow UI (откройте `http://127.0.0.1:5000`):
-
-```powershell
-$env:MLFLOW_ALLOW_FILE_STORE = "true"
-uv run --locked mlflow ui --backend-store-uri file:./mlruns --host 127.0.0.1 --port 5000
-```
-
-```bash
-# то же в bash/Linux/macOS
-export MLFLOW_ALLOW_FILE_STORE=true
-uv run --locked mlflow ui --backend-store-uri file:./mlruns --host 127.0.0.1 --port 5000
-```
-
-Во втором терминале:
-
-```bash
-# Все три варианта HW-3 (3 × ~8–9 минут на CUDA)
-uv run --locked python -m src.main experiments --epochs 5
-
-# Только один вариант: baseline | cosine_head | unfrozen_blocks
-uv run --locked python -m src.main experiments --variants cosine_head --epochs 5
-
-# Графики по метрикам MLflow -> artifacts/hw3/plots/
-uv run --locked python -m src.experiments.plots
-
-# Версии моделей в Model Registry humpback-whale-hw3
-uv run --locked python -m src.experiments.registry
-```
-
-Результаты запусков лежат в `artifacts/hw3/<variant>/`, а experiment `hw3` и модель `humpback-whale-hw3` — в `mlruns/`. Таблица и графики — на странице [Результаты](results.qmd).
-
-## Проверка качества и CI
-
-```bash
-uv run --locked pre-commit run --all-files
-uv run --locked ruff check src tests
-uv run --locked ruff format --check src tests
-uv run --locked python -m pytest -q
-uv run --locked python -m src.smoke_train
-```
-
-- GitHub Actions `.github/workflows/ci.yml`: `uv sync --locked`, Ruff, pytest, `dvc dag` и валидация `dvc.yaml`.
-- GitLab CI `.gitlab-ci.yml`: стадии `lint → test → smoke-train`; smoke создаёт run в GitLab MLflow (`hw5`) и версию `0.1.0` в Model Registry `humpback-whale-hw5`.
-- Локальный эквивалент smoke — `uv run --locked python -m src.smoke_train` (см. быстрый путь выше).
-
-## Модель и артефакты
-
-| Артефакт | Как получить | Содержимое |
-|---|---|---|
-| `artifacts/hw5/model.pkl` | `python -m src.smoke_train` | smoke-модель после 1 эпохи на синтетике |
-| `artifacts/hw1-baseline/model.pkl` | `python -m src.main train` | полная модель: 5 эпох, 3-fold CV + final refit |
-| `artifacts/hw4/model.pkl` | `dvc repro` | та же полная модель в артефактах DVC-пайплайна |
-| `artifacts/hw3/<variant>/model.pkl` | `python -m src.main experiments --epochs 5` | модели трёх экспериментов HW-3 |
-
-Чекпоинт `model.pkl` содержит `state_dict`, `classes`, `threshold`, `preprocessing`, `architecture`, `config`, `data_fingerprint`, `config_fingerprint`, `environment`. `architecture` хранит `name=mobilenet_v3_small`, число классов, `dropout`, `unfrozen_blocks`, `head` и `head_scale`; `model_prediction.py` восстанавливает модель и preprocessing из чекпоинта без ручного указания архитектуры.
-
-Быстрая проверка чекпоинта:
-
-```bash
-uv run --locked python -c "import torch; ckpt = torch.load('artifacts/hw1-baseline/model.pkl', map_location='cpu', weights_only=True); print(ckpt['architecture'], len(ckpt['classes']), ckpt['threshold'])"
-```
-
-Путь в `torch.load` можно заменить на любой чекпоинт, например `artifacts/hw5/model.pkl` для smoke-модели.
-
-## Сборка сайта документации
-
-```bash
-quarto render docs
-```
-
-Команда не требует данных, моделей или запуска Python-кода и собирает сайт в `docs/_site/`: `index.html`, `setup.html`, `results.html` и скопированные изображения из `docs/assets/figures/`. Открыть локально: `docs/_site/index.html`. Для публикации в репозитории настроен GitHub Actions workflow, который публикует `docs/_site/` в ветку `gh-pages`.
+DVC-пайплайн, эксперименты HW-3 в MLflow, проверки CI, устройство чекпоинта и сборка сайта описаны на странице [Пайплайн и разработка](development.qmd). Таблица и графики экспериментов — в разделе [Результаты](results.qmd).

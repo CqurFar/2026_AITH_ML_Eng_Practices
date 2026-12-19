@@ -1,0 +1,76 @@
+---
+title: "Пайплайн и разработка"
+---
+
+Дополнительные команды для воспроизведения пайплайна, экспериментов, проверок и сборки сайта. Они не нужны для быстрого получения модели из раздела [Установка и запуск](setup.qmd).
+
+## DVC-пайплайн
+
+Стадии `get_data → prepare → train → evaluate` описаны в `dvc.yaml`, параметры обучения — в `config.yaml`. После загрузки raw-данных (или настройки DVC remote) пайплайн запускается так:
+
+```bash
+uv run --locked dvc dag
+uv run --locked dvc repro
+```
+
+`dvc repro` сохраняет модель, метрики и OOF в `artifacts/hw4/`, а `eval.json` — в `artifacts/hw4/eval.json`. Повторный запуск без изменений пропускает все стадии; изменение `training.epochs` пересчитывает только `train` и `evaluate`. Для работы с локальным хранилищем:
+
+```bash
+uv run --locked dvc remote modify --local storage url "<путь-к-хранилищу>"
+uv run --locked dvc pull -r storage
+```
+
+## Эксперименты HW-3 и MLflow
+
+Команды требуют подготовленных данных `data-v2`. Запуск UI:
+
+```powershell
+$env:MLFLOW_ALLOW_FILE_STORE = "true"
+uv run --locked mlflow ui --backend-store-uri file:./mlruns --host 127.0.0.1 --port 5000
+```
+
+```bash
+# то же в bash/Linux/macOS
+export MLFLOW_ALLOW_FILE_STORE=true
+uv run --locked mlflow ui --backend-store-uri file:./mlruns --host 127.0.0.1 --port 5000
+```
+
+Во втором терминале:
+
+```bash
+# Все три варианта HW-3 (около 8–9 минут на CUDA каждый)
+uv run --locked python -m src.main experiments --epochs 5
+
+# Один вариант: baseline | cosine_head | unfrozen_blocks
+uv run --locked python -m src.main experiments --variants cosine_head --epochs 5
+
+# Графики -> artifacts/hw3/plots/, версии моделей -> humpback-whale-hw3
+uv run --locked python -m src.experiments.plots
+uv run --locked python -m src.experiments.registry
+```
+
+## Проверки и CI
+
+```bash
+uv run --locked pre-commit run --all-files
+uv run --locked ruff check src tests
+uv run --locked ruff format --check src tests
+uv run --locked python -m pytest -q
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) запускает Ruff, pytest и проверку DVC-графа. GitLab CI (`.gitlab-ci.yml`) выполняет `lint → test → smoke-train`: smoke пишет run в GitLab MLflow `hw5` и регистрирует версию `0.1.0` модели `humpback-whale-hw5`.
+
+## EDA, чекпоинт и сайт
+
+```bash
+# Полный EDA-отчёт и графики -> artifacts/hw1-baseline/eda/
+uv run --locked python -m src.main eda
+
+# Проверка чекпоинта
+uv run --locked python -c "import torch; c = torch.load('artifacts/hw5/model.pkl', map_location='cpu', weights_only=True); print(c['architecture'], len(c['classes']), c['threshold'])"
+
+# Сборка сайта -> docs/_site/index.html
+quarto render docs
+```
+
+Сайт собирается из `docs/` без данных и Python-кода; при пуше в `main` или `hw-6` GitHub Actions публикует `docs/_site/` в ветку `gh-pages`.

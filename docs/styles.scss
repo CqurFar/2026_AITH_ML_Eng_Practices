@@ -1,0 +1,67 @@
+/*-- scss:rules --*/
+/* Readability tweaks on top of the default Cosmo theme. */
+:root {
+  --bs-body-line-height: 1.65;
+}
+
+h1.title {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.subtitle {
+  font-size: 1.15rem;
+  color: #5c6773;
+  font-weight: 400;
+  margin-bottom: 1.5rem;
+}
+
+main.content {
+  max-width: 760px;
+}
+
+h2 {
+  margin-top: 2.1rem;
+}
+
+figure.figure {
+  margin: 1.25rem 0 1.5rem;
+}
+
+figcaption.quarto-float-caption-bottom {
+  font-size: 0.9rem;
+  color: #5c6773;
+  text-align: left;
+  margin-top: 0.45rem;
+}
+
+table.table {
+  font-size: 0.92rem;
+}
+
+.table > :not(caption) > * > * {
+  padding: 0.5rem 0.55rem;
+  vertical-align: middle;
+}
+
+.callout {
+  margin: 1.2rem 0;
+}
+
+p code, li code, td code {
+  color: #42484f;
+  background-color: #f2f3f5;
+  padding: 0.08em 0.28em;
+  border-radius: 3px;
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1.4rem 0 0.5rem;
+}
+
+.home-actions .btn {
+  border-radius: 6px;
+}
