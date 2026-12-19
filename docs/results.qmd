@@ -1,0 +1,52 @@
+---
+title: "Результаты экспериментов"
+---
+
+## Протокол оценки
+
+Все эксперименты HW-3 выполнены на `data-v2` с одинаковым протоколом:
+
+- `seed=42`, `n_folds=3`, `epochs=5`, `batch_size=64`;
+- базовая архитектура — `MobileNetV3-Small`, предобученная на ImageNet; классификатор линейный или cosine;
+- для каждого фолда порог `new_whale` калибруется на отдельной части данных, итоговое значение — медиана порогов по фолдам;
+- OOF-оценка: 22 356 изображений; группы `known` — 8 230, `unseen_identity` — 8 327, `new_whale` — 5 799.
+
+Метрики: **MAP@5** (основная), **top-1 accuracy**, **top-5 recall** и MAP@5 отдельно по группам `known`, `unseen_identity`, `new_whale`.
+
+## Сравнение экспериментов HW-3
+
+| Run | Изменения | MAP@5 | Top-1 | Top-5 recall | Known MAP@5 | Unseen identity MAP@5 | New whale MAP@5 | Threshold |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `baseline` | — | **0.5973** | **0.5421** | **0.7589** | **0.2369** | **0.7853** | 0.8387 | 0.248 |
+| `cosine_head` | Cosine head, scale = 16 | 0.5770 | 0.5183 | 0.7552 | 0.2360 | 0.7038 | **0.8790** | 0.043 |
+| `unfrozen_blocks` | 6 обучаемых блоков вместо 3 | 0.5850 | 0.5276 | 0.7559 | 0.2312 | 0.7677 | 0.8247 | 0.292 |
+
+: Сравнение трёх вариантов HW-3 на `data-v2` (`seed=42`, `n_folds=3`, `epochs=5`). Источник: `artifacts/hw3/*/metrics.json`, `reports/hw-3.md`.
+
+## Графики
+
+![Кривые обучения: train loss по эпохам для трёх вариантов HW-3 (значения из `final_history` в `metrics.json`)](assets/figures/hw3_training_loss.png){#fig-hw3-loss}
+
+![Сравнение моделей HW-3 по основным метрикам: MAP@5, top-1 accuracy и top-5 recall](assets/figures/hw3_overall_metrics.png){#fig-hw3-overall}
+
+![MAP@5 по группам open-set: `known`, `unseen_identity`, `new_whale`](assets/figures/hw3_cohort_map_at_5.png){#fig-hw3-cohorts}
+
+## Как пришли к итоговой конфигурации
+
+Стартовая конфигурация — `baseline`: `MobileNetV3-Small` с линейным классификатором, 3 обучаемых блока backbone, разные learning rate для головы (`1e-3`) и backbone (`2e-4`), `AdamW`, `CosineAnnealingLR`, `label_smoothing=0.05`, `dropout=0.2`, 5 эпох и 3 фолда. На ней проверялись два одноосных изменения:
+
+1. **`cosine_head`** — линейная голова заменена на cosine-классификатор с L2-нормализацией признаков и весов, масштабом `16` и без bias/margin. Ожидалось лучшее разделение известных и неизвестных особей. Фактически `new_whale` MAP@5 вырос с `0.8387` до `0.8790`, но `unseen_identity` упал с `0.7853` до `0.7038`; общий MAP@5 снизился до `0.5770`, порог ушёл до `0.043`. Для итоговой модели это ухудшение.
+2. **`unfrozen_blocks`** — число обучаемых блоков backbone увеличено с 3 до 6. Ожидался прирост на fine-grained различиях особей, но все ключевые метрики снизились: MAP@5 `0.5850`, top-1 `0.5276`, `known` `0.2312`, `unseen_identity` `0.7677`, `new_whale` `0.8247`. Дополнительные обучаемые блоки прироста не дали.
+
+Итог: **`baseline` остаётся лучшим по MAP@5, top-1 и top-5 recall**, поэтому выбранная конфигурация для пайплайна — `MobileNetV3-Small` с линейной головой и 3 обучаемыми блоками. На графиках видно, что `cosine_head` медленнее снижает train loss, а `unfrozen_blocks` не даёт выигрыша в качестве, несмотря на близкую кривую обучения.
+
+В коде также поддержаны расширения архитектуры: cosine-голова, identity-aware `PKBatchSampler` и batch-hard triplet loss (`sampler: pk`, `triplet_weight > 0`). В финальной матрице HW-3 они не использовались (`sampler=random`, `triplet_weight=0`), а выбранная конфигурация зафиксирована в чекпоинте (`architecture`, `preprocessing`, `classes`, `threshold`) и воспроизводится через [Установка и запуск](setup.qmd).
+
+## Другие этапы проекта
+
+| Этап | Результат |
+|---|---|
+| HW-1 baseline | OOF MAP@5 `0.5710`, top-1 `0.5114`, top-5 recall `0.7546`; первый воспроизводимый baseline |
+| HW-3 лучший | MAP@5 `0.5973`, top-1 `0.5421`, top-5 recall `0.7589`; `baseline` на `data-v2` |
+| HW-4 DVC pipeline | `get_data → prepare → train → evaluate`, MAP@5 `0.5973` в `artifacts/hw4/eval.json`; повторный `dvc repro` пропускает стадии |
+| HW-5 GitLab CI | `lint → test → smoke-train`; smoke на синтетическом датасете (8 сэмплов) даёт MAP@5 `0.5`, MLflow experiment `hw5`, версия модели `0.1.0` |

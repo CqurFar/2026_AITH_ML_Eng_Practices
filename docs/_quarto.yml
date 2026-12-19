@@ -20,6 +20,8 @@ website:
         href: index.qmd
       - text: "Установка и запуск"
         href: setup.qmd
+      - text: "Результаты"
+        href: results.qmd
     right:
       - icon: github
         href: https://github.com/CqurFar/2026_AITH_ML_Eng_Practices
