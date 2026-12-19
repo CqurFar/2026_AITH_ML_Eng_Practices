@@ -31,10 +31,10 @@ uv run --locked python -m src.smoke_train
 | `artifacts/hw5/model.pkl` | чекпоинт smoke-модели (`MobileNetV3-Small`, 4 класса, CPU-совместимый) |
 | `artifacts/hw5/metrics.json` | OOF-метрики smoke-запуска и `final_history` |
 | `artifacts/hw5/oof.json` | OOF-предсказания |
-| `artifacts/hw5/runs/<run_id>/` | неизменяемые артефакты запуска (`model.pkl`, `oof.json`, `splits_manifest.json`, `environment.json`) |
+| `artifacts/hw5/runs/<run_id>/` | неизменяемые артефакты запуска (`model.pkl`, `metrics.json`, `manifest.json`, `oof.json`, `splits_manifest.json`, `environment.json`) |
 | `mlruns/` | локальные experiment `hw5` и Model Registry `humpback-whale-hw5` |
 
-Модель из `artifacts/hw5/model.pkl` готова к загрузке и предсказанию (см. раздел [Модель и артефакты](#модель-и-артефакты)).
+Модель из `artifacts/hw5/model.pkl` готова к загрузке (см. раздел [Модель и артефакты](#модель-и-артефакты)); для предсказаний на test-наборе пройдите полный путь ниже.
 
 ## Полный путь: реальный датасет и обучение
 
@@ -121,6 +121,8 @@ uv run --locked dvc push -r storage
 
 ## Эксперименты HW-3 и MLflow
 
+Команды ниже требуют подготовленных данных `data-v2` в `data/processed/humpback-whale-identification/`: выполните полный путь выше или `uv run --locked dvc pull -r storage` с настроенным remote.
+
 Запуск локального MLflow UI (откройте `http://127.0.0.1:5000`):
 
 ```powershell
@@ -183,10 +185,12 @@ uv run --locked python -m src.smoke_train
 uv run --locked python -c "import torch; ckpt = torch.load('artifacts/hw1-baseline/model.pkl', map_location='cpu', weights_only=True); print(ckpt['architecture'], len(ckpt['classes']), ckpt['threshold'])"
 ```
 
+Путь в `torch.load` можно заменить на любой чекпоинт, например `artifacts/hw5/model.pkl` для smoke-модели.
+
 ## Сборка сайта документации
 
 ```bash
 quarto render docs
 ```
 
-Команда не требует данных, моделей или Python-переменных и собирает сайт в `docs/_site/`: `index.html`, `setup.html`, `results.html` и скопированные изображения из `docs/assets/figures/`. Открыть локально: `docs/_site/index.html`. Для публикации в репозитории настроен GitHub Actions workflow, который публикует `docs/_site/` в ветку `gh-pages`.
+Команда не требует данных, моделей или запуска Python-кода и собирает сайт в `docs/_site/`: `index.html`, `setup.html`, `results.html` и скопированные изображения из `docs/assets/figures/`. Открыть локально: `docs/_site/index.html`. Для публикации в репозитории настроен GitHub Actions workflow, который публикует `docs/_site/` в ветку `gh-pages`.

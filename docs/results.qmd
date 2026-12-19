@@ -40,7 +40,7 @@ title: "Результаты экспериментов"
 
 Итог: **`baseline` остаётся лучшим по MAP@5, top-1 и top-5 recall**, поэтому выбранная конфигурация для пайплайна — `MobileNetV3-Small` с линейной головой и 3 обучаемыми блоками. На графиках видно, что `cosine_head` медленнее снижает train loss, а `unfrozen_blocks` не даёт выигрыша в качестве, несмотря на близкую кривую обучения.
 
-В коде также поддержаны расширения архитектуры: cosine-голова, identity-aware `PKBatchSampler` и batch-hard triplet loss (`sampler: pk`, `triplet_weight > 0`). В финальной матрице HW-3 они не использовались (`sampler=random`, `triplet_weight=0`), а выбранная конфигурация зафиксирована в чекпоинте (`architecture`, `preprocessing`, `classes`, `threshold`) и воспроизводится через [Установка и запуск](setup.qmd).
+В коде также поддержаны расширения архитектуры: cosine-голова, identity-aware `PKBatchSampler` и batch-hard triplet loss (`sampler: pk`, `triplet_weight > 0`). В итоговом сравнении экспериментов HW-3 они не использовались (`sampler=random`, `triplet_weight=0`), а выбранная конфигурация зафиксирована в чекпоинте (`architecture`, `preprocessing`, `classes`, `threshold`) и воспроизводится через [Установка и запуск](setup.qmd).
 
 ## Другие этапы проекта
 
