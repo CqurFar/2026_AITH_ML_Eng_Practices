@@ -1,0 +1,170 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Humpback Whale Identification",
+    "section": "",
+    "text": "Проект решает задачу Kaggle Humpback Whale Identification: по фотографии хвостового плавника нужно определить конкретную особь кита. Собран полный путь от загрузки и подготовки данных до обучения, экспериментов в MLflow и GitLab CI\nЛучший результат на подготовленной версии данных data-v2 — MobileNetV3-Small baseline: - OOF MAP@5 = 0.5973 - top-1 accuracy = 0.5421 - top-5 recall = 0.7589"
+  },
+  {
+    "objectID": "index.html#этапы-работы",
+    "href": "index.html#этапы-работы",
+    "title": "Humpback Whale Identification",
+    "section": "Этапы работы",
+    "text": "Этапы работы\n\n\n\n\n\n\n\nЭтап\nЧто сделано\n\n\n\n\nHW-1\nBaseline MobileNetV3-Small: подготовка данных, 3-fold CV, OOF MAP@5 0.5710\n\n\nHW-2\nВерсионирование данных в DVC, теги data-v1 и data-v2, аудит, folds и bake\n\n\nHW-3\nТри эксперимента на одинаковом протоколе, логирование в MLflow, графики и сравнение\n\n\nHW-4\nDVC-пайплайн get_data → prepare → train → evaluate с параметрами из config.yaml\n\n\nHW-5\nGitLab CI lint → test → smoke-train, smoke-обучение и GitLab MLflow + Model Registry"
+  },
+  {
+    "objectID": "results.html",
+    "href": "results.html",
+    "title": "Результаты экспериментов",
+    "section": "",
+    "text": "Лучший результат показал baseline: - OOF MAP@5 = 0.5973 - top-1 accuracy = 0.5421 - top-5 recall = 0.7589\nCosine-голова и разморозка большего числа блоков backbone общий MAP@5 не улучшили"
+  },
+  {
+    "objectID": "results.html#протокол",
+    "href": "results.html#протокол",
+    "title": "Результаты экспериментов",
+    "section": "Протокол",
+    "text": "Протокол\nВсе три варианта обучались на data-v2 с одинаковым протоколом: - seed = 42 - folds = 3 - epochs = 5 - batch size = 64\nOOF-оценка — 22 356 изображений. Группы: - known: известные особи - unseen_identity: новые особи без new_whale - new_whale: класс неизвестного кита (8 230, 8 327 и 5 799 изображений)\nПорог new_whale калибруется на отдельной части каждого фолда и усредняется медианой"
+  },
+  {
+    "objectID": "results.html#сравнение-hw-3",
+    "href": "results.html#сравнение-hw-3",
+    "title": "Результаты экспериментов",
+    "section": "Сравнение HW-3",
+    "text": "Сравнение HW-3\n\nСравнение трёх вариантов HW-3 на data-v2. Known, Unseen и New whale — MAP@5 по группам\n\n\n\n\n\n\n\n\n\n\n\n\n\nВариант\nИзменения\nMAP@5\nTop-1\nTop-5 recall\nKnown\nUnseen\nNew whale\nПорог\n\n\n\n\nbaseline\n—\n0.5973\n0.5421\n0.7589\n0.2369\n0.7853\n0.8387\n0.248\n\n\ncosine_head\nCosine-голова, масштаб 16\n0.5770\n0.5183\n0.7552\n0.2360\n0.7038\n0.8790\n0.043\n\n\nunfrozen_blocks\n6 обучаемых блоков вместо 3\n0.5850\n0.5276\n0.7559\n0.2312\n0.7677\n0.8247\n0.292"
+  },
+  {
+    "objectID": "results.html#графики",
+    "href": "results.html#графики",
+    "title": "Результаты экспериментов",
+    "section": "Графики",
+    "text": "Графики\n\n\n\n\n\n\nРисунок 1: Кривые обучения: train loss по эпохам. cosine_head сходится медленнее, unfrozen_blocks — быстрее baseline\n\n\n\n\n\n\n\n\n\nРисунок 2: Основные метрики: baseline выше по MAP@5, top-1 accuracy и top-5 recall\n\n\n\n\n\n\n\n\n\nРисунок 3: MAP@5 по группам open-set: cosine_head лучше только на new_whale и заметно проигрывает на unseen_identity"
+  },
+  {
+    "objectID": "results.html#как-выбирали-конфигурацию",
+    "href": "results.html#как-выбирали-конфигурацию",
+    "title": "Результаты экспериментов",
+    "section": "Как выбирали конфигурацию",
+    "text": "Как выбирали конфигурацию\nСтартовый baseline — MobileNetV3-Small с линейной головой, 3 обучаемыми блоками backbone, AdamW, cosine-расписанием learning rate, label smoothing = 0.05 и dropout = 0.2. Проверили два независимых изменения\nВариант cosine_head заменил линейную голову на cosine-классификатор с масштабом 16. Он улучшил MAP@5 на new_whale с 0.8387 до 0.8790, но просел на unseen_identity (0.7038 против 0.7853) и снизил общий MAP@5 до 0.5770\nВариант unfrozen_blocks разморозил 6 блоков backbone вместо 3 — прироста не было: MAP@5 0.5850, все группы ниже baseline. В итоговом пайплайне остался baseline; дополнительные механики обучения на идентичностях есть в коде, но в сравнение HW-3 они не входили"
+  },
+  {
+    "objectID": "results.html#все-этапы-проекта",
+    "href": "results.html#все-этапы-проекта",
+    "title": "Результаты экспериментов",
+    "section": "Все этапы проекта",
+    "text": "Все этапы проекта\n\n\n\n\n\n\n\n\nЭтап\nЧто сделано\nРезультат\n\n\n\n\nHW-1\nBaseline MobileNetV3-Small, 3-fold CV и OOF-оценка\nMAP@5 0.5710 на OOF 22 133 сэмпла (до data-v2)\n\n\nHW-2\nDVC-версии данных, аудит, folds и bake\ndata-v1 (raw) и data-v2 (processed)\n\n\nHW-3\nТри эксперимента на data-v2 в MLflow, графики и Model Registry\nЛучший результат — baseline MAP@5 0.5973\n\n\nHW-4\nDVC-пайплайн get_data → prepare → train → evaluate\nВоспроизводит MAP@5 0.5973 в artifacts/hw4/\n\n\nHW-5\nGitLab CI lint → test → smoke-train, smoke-обучение\nPipeline пройден; smoke MAP@5 0.5 на 8 сэмплах"
+  },
+  {
+    "objectID": "setup.html",
+    "href": "setup.html",
+    "title": "Установка и запуск",
+    "section": "",
+    "text": "Все команды выполняются в терминале из корня репозитория. Есть два варианта запуска: - Быстрый старт — проверяет установку и даёт smoke-модель без Kaggle и GPU - Полный путь — обучает модель на реальном датасете"
+  },
+  {
+    "objectID": "setup.html#что-понадобится",
+    "href": "setup.html#что-понадобится",
+    "title": "Установка и запуск",
+    "section": "Что понадобится",
+    "text": "Что понадобится\n\nPython 3.11+ и менеджер пакетов uv (установка), Git\nАккаунт Kaggle с доступом к соревнованию — только для полного пути\nNVIDIA GPU с CUDA — рекомендуется для полного обучения; быстрый старт работает на CPU\nQuarto — только для сборки сайта, проверено на версии 1.11.9 (установка)"
+  },
+  {
+    "objectID": "setup.html#клонировать-репозиторий-и-установить-зависимости",
+    "href": "setup.html#клонировать-репозиторий-и-установить-зависимости",
+    "title": "Установка и запуск",
+    "section": "1. Клонировать репозиторий и установить зависимости",
+    "text": "1. Клонировать репозиторий и установить зависимости\ngit clone https://github.com/CqurFar/2026_AITH_ML_Eng_Practices.git\ncd 2026_AITH_ML_Eng_Practices\nuv sync --locked"
+  },
+  {
+    "objectID": "setup.html#быстрый-старт-smoke-модель",
+    "href": "setup.html#быстрый-старт-smoke-модель",
+    "title": "Установка и запуск",
+    "section": "2. Быстрый старт: smoke-модель",
+    "text": "2. Быстрый старт: smoke-модель\nuv run --locked python -m src.smoke_train\nКоманда занимает около 8 секунд: создаёт маленький синтетический датасет в формате соревнования, обучает модель и сохраняет artifacts/hw5/model.pkl, metrics.json и oof.json. Дополнительно сохраняется локальный MLflow run в mlruns/ и регистрируется версия модели 0.1.0. Ожидаемый MAP@5 на 8 сэмплах — 0.5"
+  },
+  {
+    "objectID": "setup.html#полный-путь-обучение-на-реальных-данных",
+    "href": "setup.html#полный-путь-обучение-на-реальных-данных",
+    "title": "Установка и запуск",
+    "section": "3. Полный путь: обучение на реальных данных",
+    "text": "3. Полный путь: обучение на реальных данных\n\nШаг 1. Войти в Kaggle и скачать данные\nПеред загрузкой примите правила соревнования на странице Kaggle. Понадобится около 16 ГБ свободного места\n# Авторизация в Kaggle (откроется браузер)\nuv run --locked kaggle auth login\n\n# Данные (около 6 ГБ) и подготовка: аудит, метаданные, дубликаты, folds\nuv run --locked python -m src.main download\nuv run --locked python -m src.main prepare\ndownload сохраняет raw-данные в data/raw/humpback-whale-identification/, prepare создаёт описание и разбиения в data/processed/humpback-whale-identification/\n\n\nШаг 2. Запечь изображения и обучить модель\n# Запекание изображений в uint8 256×512 (~7–10 минут, ~10 ГБ)\nuv run --locked python -m src.main bake\n\n# Обучение: 3-fold CV + final refit, 5 эпох (~10–15 минут на CUDA)\nuv run --locked python -m src.main train\nПосле bake в data/processed/humpback-whale-identification/train/ появятся preprocessing.json и 25 361 файл .npy. train сохранит модель и отчёт в artifacts/hw1-baseline/: model.pkl, metrics.json, oof.json, чекпоинты и логи\n\n\nШаг 3. Оценить модель и получить предсказания\n# OOF-метрики в консоль; --output сохранит их в JSON\nuv run --locked python -m src.main evaluate\n\n# Предсказания для test -&gt; artifacts/hw1-baseline/submission.csv\nuv run --locked python -m src.main predict"
+  },
+  {
+    "objectID": "setup.html#где-лежит-модель",
+    "href": "setup.html#где-лежит-модель",
+    "title": "Установка и запуск",
+    "section": "Где лежит модель",
+    "text": "Где лежит модель\n\nartifacts/hw5/model.pkl — smoke-модель после быстрого старта\nartifacts/hw1-baseline/model.pkl — модель после полного обучения\n\nОба файла устроены одинаково: внутри сохранены веса, список классов, порог new_whale, параметры preprocessing и архитектура (MobileNetV3-Small, голова, число обучаемых блоков). Команда predict загружает model.pkl и сама восстанавливает из него модель"
+  },
+  {
+    "objectID": "setup.html#что-дальше",
+    "href": "setup.html#что-дальше",
+    "title": "Установка и запуск",
+    "section": "Что дальше",
+    "text": "Что дальше\n\nПайплайн и разработка — инструкции по DVC, MLflow, GitLab Runner, проверкам и сборке сайта\nРезультаты экспериментов — таблица и графики HW-3"
+  },
+  {
+    "objectID": "development.html",
+    "href": "development.html",
+    "title": "Пайплайн и разработка",
+    "section": "",
+    "text": "Дополнительные инструкции для DVC, MLflow, GitLab Runner, проверок и сборки сайта. Они не нужны для быстрого получения модели из раздела Установка и запуск"
+  },
+  {
+    "objectID": "development.html#dvc",
+    "href": "development.html#dvc",
+    "title": "Пайплайн и разработка",
+    "section": "DVC",
+    "text": "DVC\nПайплайн описан в dvc.yaml (get_data → prepare → train → evaluate), параметры — в config.yaml. Remote storage в .dvc/config указывает на локальную папку ../humpback-whale-dvc\n\n1. Проверить граф и состояние\nuv run --locked dvc dag\nuv run --locked dvc status\n\n\n2. Подготовить данные\nЕсли данные уже скачаны по полному пути из Установка и запуск, этот шаг можно пропустить. Если используете локальное хранилище DVC, укажите путь к нему и скачайте данные:\nuv run --locked dvc remote modify --local storage url ../humpback-whale-dvc\nuv run --locked dvc pull -r storage\n\n\n3. Воспроизвести пайплайн\nuv run --locked dvc repro\nDVC пересчитает только устаревшие стадии и сохранит результаты в artifacts/hw4/: model.pkl, metrics.json, oof.json, eval.json. Повторный запуск без изменений пропускает все стадии; изменение training.epochs в config.yaml пересчитывает только train и evaluate\n\n\n4. Сохранить данные в локальное хранилище\nuv run --locked dvc push -r storage"
+  },
+  {
+    "objectID": "development.html#mlflow",
+    "href": "development.html#mlflow",
+    "title": "Пайплайн и разработка",
+    "section": "MLflow",
+    "text": "MLflow\nMLflow логирует параметры, метрики и артефакты экспериментов HW-3 в локальную папку mlruns/. Команды требуют подготовленных данных data-v2 из полного пути\n\n1. Запустить MLflow UI\nВ первом терминале:\n$env:MLFLOW_ALLOW_FILE_STORE = \"true\"\nuv run --locked mlflow ui --backend-store-uri file:./mlruns --host 127.0.0.1 --port 5000\nДля bash/Linux/macOS замените первую строку на export MLFLOW_ALLOW_FILE_STORE=true. Откройте http://127.0.0.1:5000\n\n\n2. Запустить эксперименты\nВо втором терминале:\nuv run --locked python -m src.main experiments --epochs 5\nТолько один вариант:\nuv run --locked python -m src.main experiments --variants cosine_head --epochs 5\nНа CUDA один вариант занимает около 8–9 минут. Результаты сохраняются в artifacts/hw3/&lt;variant&gt;/ и в experiment hw3\n\n\n3. Построить графики и зарегистрировать модели\nuv run --locked python -m src.experiments.plots\nuv run --locked python -m src.experiments.registry\nГрафики появятся в artifacts/hw3/plots/, модели — в Model Registry humpback-whale-hw3"
+  },
+  {
+    "objectID": "development.html#gitlab-ci-и-gitlab-runner",
+    "href": "development.html#gitlab-ci-и-gitlab-runner",
+    "title": "Пайплайн и разработка",
+    "section": "GitLab CI и GitLab Runner",
+    "text": "GitLab CI и GitLab Runner\nGitLab CI запускает .gitlab-ci.yml со стадиями lint → test → smoke-train. Если в проекте включён GitLab-hosted runner, достаточно запушить ветку. Для локального выполнения настройте GitLab Runner\n\n1. Добавить переменные CI\nВ GitLab откройте Project → Settings → CI/CD → Variables и добавьте:\n\nMLFLOW_TRACKING_URI — адрес GitLab MLflow проекта: https://gitlab.com/api/v4/projects/&lt;project-id&gt;/ml/mlflow\nMLFLOW_TRACKING_TOKEN — токен с правом api, включите Masked\n\n\n\n2. Создать runner и получить токен\nОткройте Project → Settings → CI/CD → Runners → New project runner и скопируйте token\n\n\n3. Установить и зарегистрировать GitLab Runner\nWindows PowerShell:\n$runner = \"$env:USERPROFILE\\gitlab-runner\"\nNew-Item -ItemType Directory -Force $runner | Out-Null\nInvoke-WebRequest \"https://gitlab-runner-downloads.s3.amazonaws.com/latest/binaries/gitlab-runner-windows-amd64.exe\" -OutFile \"$runner\\gitlab-runner.exe\"\n\n$token = \"ВСТАВЬТЕ_ТОКЕН_RUNNER\"\n& \"$runner\\gitlab-runner.exe\" register `\n  --non-interactive `\n  --url https://gitlab.com `\n  --token $token `\n  --executor shell `\n  --description \"local-windows-shell\"\nДля shell executor на машине должны быть установлены uv и Git\n\n\n4. Запустить GitLab Runner\n& \"$runner\\gitlab-runner.exe\" run --config \"$env:USERPROFILE\\.gitlab-runner\\config.toml\"\nОставьте терминал открытым — runner слушает задания GitLab\n\n\n5. Запустить pipeline\ngit push gitlab hw-6\nПосле пуша откройте CI/CD → Pipelines. Стадии lint → test → smoke-train выполняются по очереди; smoke создаёт run в GitLab MLflow (experiment hw5) и версию 0.1.0 модели humpback-whale-hw5, а metrics.json сохраняет как артефакт artifacts/hw5/metrics.json"
+  },
+  {
+    "objectID": "development.html#проверки",
+    "href": "development.html#проверки",
+    "title": "Пайплайн и разработка",
+    "section": "Проверки",
+    "text": "Проверки\nuv run --locked pre-commit run --all-files\nuv run --locked ruff check src tests\nuv run --locked ruff format --check src tests\nuv run --locked python -m pytest -q\n\nGitHub Actions (.github/workflows/ci.yml) запускает Ruff, pytest и проверку DVC-графа\nGitLab CI (.gitlab-ci.yml) выполняет lint → test → smoke-train"
+  },
+  {
+    "objectID": "development.html#eda-чекпоинт-и-сайт",
+    "href": "development.html#eda-чекпоинт-и-сайт",
+    "title": "Пайплайн и разработка",
+    "section": "EDA, чекпоинт и сайт",
+    "text": "EDA, чекпоинт и сайт\n\nEDA\nuv run --locked python -m src.main eda\nПолный отчёт и графики появятся в artifacts/hw1-baseline/eda/\n\n\nПроверка чекпоинта\nuv run --locked python -c \"import torch; c = torch.load('artifacts/hw5/model.pkl', map_location='cpu', weights_only=True); print(c['architecture'], len(c['classes']), c['threshold'])\"\nВнутри model.pkl лежат architecture, classes, threshold, preprocessing и веса модели\n\n\nСборка сайта\nquarto render docs\nГотовый сайт — docs/_site/index.html. GitHub Actions публикует docs/_site/ в ветку gh-pages при пуше в main или hw-6"
+  },
+  {
+    "objectID": "task-data.html",
+    "href": "task-data.html",
+    "title": "Задача и данные",
+    "section": "",
+    "text": "По фотографии хвостового плавника нужно определить конкретную особь кита. Это мультиклассовая классификация с открытым классом new_whale. Модель возвращает до пяти кандидатов, а если уверенность в известной особи ниже порога, первой ставит new_whale. Качество оценивается по метрике MAP@5"
+  },
+  {
+    "objectID": "task-data.html#данные",
+    "href": "task-data.html#данные",
+    "title": "Задача и данные",
+    "section": "Данные",
+    "text": "Данные\nИсточник — соревнование Kaggle Humpback Whale Identification; данные распространяются на условиях Competition Rules. Соревнование находится в архиве с 1 марта 2019 года\n\n\n\nПоказатель\nЗначение\n\n\n\n\nИзображений train / test\n25 361 / 7 960\n\n\nУникальных Id\n5 005 (5 004 известных + new_whale)\n\n\nИзображений new_whale\n9 664 (38.1% train)\n\n\nSingleton-классов среди известных Id\n2 073 (41.4%)\n\n\nПроблемы аудита / совпадения train и test\n0 / 0\n\n\n\nRaw-данные лежат в data/raw/humpback-whale-identification/ (CSV и папки train/, test/), подготовленные — в data/processed/humpback-whale-identification/ (аудит, метаданные, дубликаты, карта классов, манифест фолдов и train/*.npy). Версии закреплены в DVC: data-v1 (raw, коммит 8e24253) и data-v2 (processed, коммит f95d03a), remote storage\nПри подготовке prepare проверяет целостность файлов и разметки, приводит изображения к RGB, считает SHA-256 и dHash, группирует дубликаты и строит детерминированные folds (seed=42, 3 фолда). bake масштабирует изображения с сохранением пропорций, центрирует и дополняет padding до 256×512, сохраняя uint8-тензоры; нормализация выполняется при обучении и инференсе"
+  },
+  {
+    "objectID": "task-data.html#что-показал-eda",
+    "href": "task-data.html#что-показал-eda",
+    "title": "Задача и данные",
+    "section": "Что показал EDA",
+    "text": "Что показал EDA\n\n\n\n\n\n\nРисунок 1: Распределение известных классов и топ-10 классов; new_whale содержит 9 664 изображения\n\n\n\nБольше половины известных идентификаторов встречаются один или два раза: 2 073 класса — одиночки (41.4%), медиана — 2 изображения. При этом new_whale — крупнейшая группа: 9 664 изображения, 38.1% train. Поэтому в проекте используется предобученный MobileNetV3-Small, а метрики считаются отдельно для known, unseen_identity и new_whale\n\n\n\n\n\n\n\n\n\nРисунок 2: Примеры случайных изображений train\n\n\n\n\n\n\n\n\n\n\n\nРисунок 3: Примеры изображений класса new_whale\n\n\n\n\n\n\n\n\n\n\n\n\nРисунок 4: Свойства изображений train и test: aspect ratio, средняя яркость и оценка размытия\n\n\n\nВ датасете 29 112 RGB- и 4 209 grayscale-изображений (режим L). Ширина варьируется от 77 до 5 959 px (медиана 1 050), высота — от 30 до 1 575 px; у 128 изображений aspect ratio больше 6. Медиана средней яркости — 140.5, медиана blur score — 275. Найдены одна точная и одна near-дубликат пара, совпадений между train и test нет. Эти наблюдения определили препроцессинг: RGB, resize с сохранением пропорций и padding до 256×512, а также группировку дубликатов при построении фолдов\nКоманда uv run --locked python -m src.main eda строит полный отчёт и все графики в artifacts/hw1-baseline/eda/\nДальше: Установка и запуск и Результаты экспериментов"
+  }
+]
