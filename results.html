@@ -164,12 +164,28 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p>Лучший результат показал baseline: - <code>OOF MAP@5 = 0.5973</code> - <code>top-1 accuracy = 0.5421</code> - <code>top-5 recall = 0.7589</code></p>
+<p>Лучший результат показал baseline:</p>
+<ul>
+<li><code>OOF MAP@5 = 0.5973</code></li>
+<li><code>top-1 accuracy = 0.5421</code></li>
+<li><code>top-5 recall = 0.7589</code></li>
+</ul>
 <p>Cosine-голова и разморозка большего числа блоков <code>backbone</code> общий <code>MAP@5</code> не улучшили</p>
 <section id="протокол" class="level2">
 <h2 class="anchored" data-anchor-id="протокол">Протокол</h2>
-<p>Все три варианта обучались на <code>data-v2</code> с одинаковым протоколом: - <code>seed = 42</code> - <code>folds = 3</code> - <code>epochs = 5</code> - <code>batch size = 64</code></p>
-<p>OOF-оценка — 22 356 изображений. Группы: - <code>known</code>: известные особи - <code>unseen_identity</code>: новые особи без <code>new_whale</code> - <code>new_whale</code>: класс неизвестного кита (8 230, 8 327 и 5 799 изображений)</p>
+<p>Все три варианта обучались на <code>data-v2</code> с одинаковым протоколом:</p>
+<ul>
+<li><code>seed = 42</code></li>
+<li><code>folds = 3</code></li>
+<li><code>epochs = 5</code></li>
+<li><code>batch size = 64</code></li>
+</ul>
+<p>OOF-оценка — 22 356 изображений. Группы:</p>
+<ul>
+<li><code>known</code>: известные особи</li>
+<li><code>unseen_identity</code>: новые особи без <code>new_whale</code></li>
+<li><code>new_whale</code>: класс неизвестного кита (8 230, 8 327 и 5 799 изображений)</li>
+</ul>
 <p>Порог <code>new_whale</code> калибруется на отдельной части каждого фолда и усредняется медианой</p>
 </section>
 <section id="сравнение-hw-3" class="level2">
